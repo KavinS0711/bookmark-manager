@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookmark Manager</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- defer: run app.js after the HTML is parsed, so every element it looks up exists -->
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1>Bookmarks</h1>
+    <p class="tagline">Save, organize and find your favorite links.</p>
+  </header>
+
+  <main class="container">
+    <!-- Add bookmark form -->
+    <section class="panel" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add a bookmark</h2>
+      <!-- novalidate: app.js does the validation so it can show its own messages -->
+      <form id="bookmark-form" class="add-form" novalidate>
+        <!-- Each field has its own error line below it. aria-describedby makes
+             screen readers read that error when the field is focused. -->
+        <div class="field">
+          <label for="title-input">Title</label>
+          <input id="title-input" name="title" type="text" placeholder="e.g. MDN Web Docs" maxlength="200" required aria-describedby="title-error">
+          <p id="title-error" class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="url-input">URL</label>
+          <input id="url-input" name="url" type="url" placeholder="https://example.com" required aria-describedby="url-error">
+          <p id="url-error" class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="category-input">Category</label>
+          <!-- list="category-list": suggest categories already in use, but allow new ones -->
+          <input id="category-input" name="category" type="text" list="category-list" placeholder="e.g. Learning" maxlength="50" required aria-describedby="category-error">
+          <datalist id="category-list"></datalist>
+          <p id="category-error" class="field-error"></p>
+        </div>
+        <!-- Disabled by app.js until every field is valid -->
+        <button id="submit-button" type="submit" class="btn btn-primary" disabled>Add bookmark</button>
+      </form>
+      <!-- For problems that aren't about one field, such as storage being full.
+           role="alert": screen readers announce it as soon as it appears. -->
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+    </section>
+
+    <!-- Search and category filter -->
+    <section class="panel" aria-labelledby="find-heading">
+      <h2 id="find-heading">Find bookmarks</h2>
+      <div class="controls">
+        <div class="field field-grow">
+          <label for="search-input">Search</label>
+          <input id="search-input" type="search" placeholder="Search by title or URL">
+        </div>
+        <div class="field">
+          <label for="category-filter">Category</label>
+          <select id="category-filter">
+            <option value="">All categories</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bookmark grid -->
+    <section aria-labelledby="list-heading">
+      <div class="list-header">
+        <h2 id="list-heading">Your bookmarks</h2>
+        <!-- aria-live="polite": the updated count is read out after the user finishes typing -->
+        <p id="result-count" class="result-count" aria-live="polite"></p>
+      </div>
+      <ul id="bookmark-list" class="bookmark-grid"></ul>
+
+      <!-- Shown only when no bookmarks have been saved yet -->
+      <div id="empty-state" class="empty-state" hidden>
+        <!-- aria-hidden: the icon is decoration; the heading says the same thing -->
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor"
+               stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <!-- A bookmark ribbon with a plus sign inside -->
+            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>
+            <path d="M12 7.5v6M9 10.5h6"/>
+          </svg>
+        </div>
+        <h3 class="empty-title">Your collection starts here</h3>
+        <p class="empty-text">
+          Save the sites you love so they're always one click away.
+          Add your first bookmark to get started.
+        </p>
+        <button id="empty-add-button" type="button" class="btn btn-primary">Add your first bookmark</button>
+      </div>
+
+      <!-- Shown when there are bookmarks but none match the search or filter -->
+      <p id="no-results" class="no-results" hidden>No bookmarks match your search.</p>
+    </section>
+  </main>
+</body>
+</html>

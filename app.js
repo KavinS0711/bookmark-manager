@@ -1,0 +1,471 @@
+/* ==========================================================================
+   Bookmark Manager
+   Adds, deletes, filters and searches bookmarks, and keeps them in localStorage.
+
+   A bookmark looks like this:
+     { id: "lq3k9x2a7f", title: "MDN", url: "https://developer.mozilla.org/",
+       category: "Learning", createdAt: 1765224000000 }
+   ========================================================================== */
+
+'use strict';
+
+/* --------------------------------------------------------------------------
+   Constants and page elements
+   -------------------------------------------------------------------------- */
+
+// The localStorage key the bookmark list is saved under
+const STORAGE_KEY = 'bookmarks';
+
+// Look up every element once, at start-up, instead of on every render
+const form = document.getElementById('bookmark-form');
+const titleInput = document.getElementById('title-input');
+const urlInput = document.getElementById('url-input');
+const categoryInput = document.getElementById('category-input');
+const submitButton = document.getElementById('submit-button');
+const formError = document.getElementById('form-error');
+const categoryList = document.getElementById('category-list');
+const searchInput = document.getElementById('search-input');
+const categoryFilter = document.getElementById('category-filter');
+const bookmarkList = document.getElementById('bookmark-list');
+const emptyState = document.getElementById('empty-state');
+const emptyAddButton = document.getElementById('empty-add-button');
+const noResults = document.getElementById('no-results');
+const resultCount = document.getElementById('result-count');
+
+/* --------------------------------------------------------------------------
+   State
+   Everything the page shows is derived from these values by render().
+   -------------------------------------------------------------------------- */
+
+let bookmarks = [];
+
+const filters = {
+  search: '',   // text typed in the search box
+  category: '', // selected category; '' means "All categories"
+};
+
+/* --------------------------------------------------------------------------
+   Storage
+   -------------------------------------------------------------------------- */
+
+/**
+ * Reads the saved bookmarks from localStorage.
+ * Returns an empty list if nothing is saved yet or the saved data is damaged,
+ * so one bad value can't stop the app from starting.
+ */
+function loadBookmarks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!Array.isArray(saved)) {
+      return [];
+    }
+    // Keep only entries that have every field the app relies on
+    return saved.filter(
+      (item) =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.title === 'string' &&
+        typeof item.url === 'string' &&
+        typeof item.category === 'string' &&
+        isSafeUrl(item.url)
+    );
+  } catch (error) {
+    console.warn('Could not read saved bookmarks, starting with an empty list.', error);
+    return [];
+  }
+}
+
+/**
+ * Writes the current bookmark list to localStorage.
+ * Returns false if the browser refused (for example, storage is full or disabled).
+ */
+function saveBookmarks() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bookmarks));
+    return true;
+  } catch (error) {
+    console.error('Could not save bookmarks.', error);
+    showFormError('Your bookmarks could not be saved. Browser storage may be full or turned off.');
+    return false;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Helpers
+   -------------------------------------------------------------------------- */
+
+/**
+ * Creates a short unique ID from the current time plus random characters.
+ * (crypto.randomUUID isn't used because some browsers block it on file:// pages.)
+ */
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+/**
+ * Returns true only for http and https addresses.
+ * This blocks links such as "javascript:..." that would run code when clicked.
+ * Used when loading saved data, so existing bookmarks are never silently dropped.
+ */
+function isSafeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false; // new URL() throws on text that isn't a URL at all
+  }
+}
+
+/**
+ * The stricter check for new bookmarks: a safe URL that also has a real domain
+ * such as "example.com". Without this, "https://hello" would pass.
+ * "localhost" is allowed for local test sites.
+ */
+function isValidUrl(value) {
+  if (!isSafeUrl(value)) {
+    return false;
+  }
+  const { hostname } = new URL(value);
+  return hostname === 'localhost' || /\.[a-z0-9-]{2,}$/i.test(hostname);
+}
+
+/**
+ * Lets the user type "example.com" by adding "https://" when no scheme is given.
+ */
+function normalizeUrl(value) {
+  const trimmed = value.trim();
+  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+/**
+ * Trims extra spaces and reuses the spelling of an existing category when the
+ * only difference is capitalization, so "work" joins an existing "Work".
+ */
+function normalizeCategory(value) {
+  const cleaned = value.trim().replace(/\s+/g, ' ');
+  const existing = getCategories().find(
+    (category) => category.toLowerCase() === cleaned.toLowerCase()
+  );
+  return existing || cleaned;
+}
+
+/** Returns the distinct categories in use, sorted alphabetically. */
+function getCategories() {
+  const unique = new Set(bookmarks.map((bookmark) => bookmark.category));
+  return [...unique].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
+/**
+ * Applies the category filter and the search text together, newest first.
+ * Search ignores capitalization and matches either the title or the URL.
+ */
+function getVisibleBookmarks() {
+  const query = filters.search.trim().toLowerCase();
+
+  return bookmarks
+    .filter((bookmark) => !filters.category || bookmark.category === filters.category)
+    .filter(
+      (bookmark) =>
+        !query ||
+        bookmark.title.toLowerCase().includes(query) ||
+        bookmark.url.toLowerCase().includes(query)
+    )
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); // || 0 guards entries missing a date
+}
+
+/* --------------------------------------------------------------------------
+   Rendering
+   All bookmark text is set with textContent, never innerHTML, so a title such
+   as "<script>" is shown as plain text instead of being run as HTML.
+   -------------------------------------------------------------------------- */
+
+/** Builds the card for one bookmark. */
+function createBookmarkCard(bookmark) {
+  const item = document.createElement('li');
+
+  const card = document.createElement('article');
+  card.className = 'bookmark-card';
+
+  const title = document.createElement('h3');
+  title.className = 'bookmark-title';
+  title.textContent = bookmark.title;
+
+  // Open in a new tab; "noopener noreferrer" stops the new page from controlling this one
+  const link = document.createElement('a');
+  link.className = 'bookmark-url';
+  link.href = bookmark.url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = bookmark.url;
+
+  const footer = document.createElement('footer');
+  footer.className = 'bookmark-footer';
+
+  const tag = document.createElement('span');
+  tag.className = 'category-tag';
+  tag.textContent = bookmark.category;
+
+  // data-id tells the shared click handler which bookmark to delete
+  const deleteButton = document.createElement('button');
+  deleteButton.type = 'button';
+  deleteButton.className = 'btn btn-delete';
+  deleteButton.dataset.id = bookmark.id;
+  deleteButton.textContent = 'Delete';
+  deleteButton.setAttribute('aria-label', `Delete bookmark ${bookmark.title}`);
+
+  footer.append(tag, deleteButton);
+  card.append(title, link, footer);
+  item.append(card);
+  return item;
+}
+
+/**
+ * Redraws the bookmark grid. Shows the welcoming empty state when nothing has
+ * been saved yet, or a short "no matches" message when the search or filter
+ * hides every bookmark.
+ */
+function renderBookmarks(visible) {
+  bookmarkList.replaceChildren(...visible.map(createBookmarkCard));
+
+  emptyState.hidden = bookmarks.length > 0;
+  noResults.hidden = bookmarks.length === 0 || visible.length > 0;
+}
+
+/** Refreshes the filter dropdown and the category suggestions in the add form. */
+function renderCategoryOptions() {
+  const categories = getCategories();
+
+  // If the selected category no longer has any bookmarks, go back to "All categories"
+  if (filters.category && !categories.includes(filters.category)) {
+    filters.category = '';
+  }
+
+  const allOption = new Option('All categories', '');
+  const categoryOptions = categories.map((category) => new Option(category, category));
+  categoryFilter.replaceChildren(allOption, ...categoryOptions);
+  categoryFilter.value = filters.category;
+
+  categoryList.replaceChildren(...categories.map((category) => new Option(category)));
+}
+
+/** Shows how many bookmarks are visible, for example "Showing 3 of 10". */
+function renderCount(visibleCount) {
+  const total = bookmarks.length;
+  if (total === 0) {
+    resultCount.textContent = '';
+  } else if (visibleCount === total) {
+    resultCount.textContent = `${total} bookmark${total === 1 ? '' : 's'}`;
+  } else {
+    resultCount.textContent = `Showing ${visibleCount} of ${total}`;
+  }
+}
+
+/** Redraws everything from the current state. Called after every change. */
+function render() {
+  renderCategoryOptions(); // first, because it may reset filters.category
+  const visible = getVisibleBookmarks();
+  renderBookmarks(visible);
+  renderCount(visible.length);
+}
+
+/* --------------------------------------------------------------------------
+   Form validation
+   Each field has a rule that returns an error message, or '' when the value
+   is fine. Errors appear under a field once the user has left it (or tried
+   to submit), then update live as they type. The Add button stays disabled
+   until every rule passes.
+   -------------------------------------------------------------------------- */
+
+const TITLE_MIN_LENGTH = 2;
+
+/** The rule for each form field, in the order the fields appear. */
+const validators = [
+  {
+    input: titleInput,
+    error: document.getElementById('title-error'),
+    validate(value) {
+      const title = value.trim();
+      if (!title) return 'Please enter a title.';
+      if (title.length < TITLE_MIN_LENGTH) {
+        return `Title must be at least ${TITLE_MIN_LENGTH} characters.`;
+      }
+      return '';
+    },
+  },
+  {
+    input: urlInput,
+    error: document.getElementById('url-error'),
+    validate(value) {
+      if (!value.trim()) return 'Please enter a URL.';
+      if (!isValidUrl(normalizeUrl(value))) {
+        return 'Please enter a valid URL, such as https://example.com.';
+      }
+      return '';
+    },
+  },
+  {
+    input: categoryInput,
+    error: document.getElementById('category-error'),
+    validate(value) {
+      return value.trim() ? '' : 'Please enter a category.';
+    },
+  },
+];
+
+// Fields the user has left at least once. Errors are only shown for these,
+// so the form doesn't greet a new user with a wall of red.
+const touchedFields = new Set();
+
+/** Shows or clears one field's inline error. Returns true if the field is valid. */
+function showFieldError(validator) {
+  const message = validator.validate(validator.input.value);
+  validator.error.textContent = message;
+  if (message) {
+    validator.input.setAttribute('aria-invalid', 'true');
+  } else {
+    validator.input.removeAttribute('aria-invalid');
+  }
+  return !message;
+}
+
+/** Enables the Add button only when every field passes its rule. */
+function updateSubmitButton() {
+  submitButton.disabled = !validators.every((v) => !v.validate(v.input.value));
+}
+
+/** Clears every inline error and touched marker, for example after a successful add. */
+function resetValidation() {
+  touchedFields.clear();
+  validators.forEach((v) => {
+    v.error.textContent = '';
+    v.input.removeAttribute('aria-invalid');
+  });
+  updateSubmitButton();
+}
+
+/** Shows a message that isn't about one field, such as storage being full. */
+function showFormError(message) {
+  formError.textContent = message;
+  formError.hidden = false;
+}
+
+function clearFormError() {
+  formError.hidden = true;
+  formError.textContent = '';
+}
+
+/* --------------------------------------------------------------------------
+   Event handlers
+   -------------------------------------------------------------------------- */
+
+/** Validates the form, then adds and saves the new bookmark. */
+function handleAddBookmark(event) {
+  event.preventDefault(); // stop the browser from reloading the page
+  clearFormError();
+
+  // Check every field and show all errors at once. The button is normally
+  // disabled while anything is invalid; this is a second line of defense.
+  validators.forEach((v) => touchedFields.add(v.input));
+  const results = validators.map(showFieldError);
+  const firstInvalid = validators[results.indexOf(false)];
+  if (firstInvalid) {
+    firstInvalid.input.focus();
+    return;
+  }
+
+  const title = titleInput.value.trim();
+  const url = normalizeUrl(urlInput.value);
+  const category = normalizeCategory(categoryInput.value);
+
+  bookmarks.push({ id: generateId(), title, url, category, createdAt: Date.now() });
+
+  if (!saveBookmarks()) {
+    bookmarks.pop(); // undo, so the page never shows a bookmark that wasn't saved
+    return;
+  }
+
+  form.reset();
+  resetValidation();
+  titleInput.focus(); // ready for the next bookmark
+  render();
+}
+
+/** As the user types: update the button, and the error if the field was already left once. */
+function handleFieldInput(validator) {
+  if (touchedFields.has(validator.input)) {
+    showFieldError(validator);
+  }
+  updateSubmitButton();
+}
+
+/** When the user leaves a field: mark it touched and show its error, if any. */
+function handleFieldBlur(validator) {
+  touchedFields.add(validator.input);
+  showFieldError(validator);
+}
+
+/**
+ * Handles clicks anywhere in the grid. One listener covers every Delete button,
+ * including buttons on cards added later.
+ */
+function handleListClick(event) {
+  const button = event.target.closest('.btn-delete');
+  if (!button) {
+    return;
+  }
+
+  // Delete straight away, without asking for confirmation
+  const bookmark = bookmarks.find((item) => item.id === button.dataset.id);
+  if (!bookmark) {
+    return;
+  }
+
+  const previous = bookmarks;
+  bookmarks = bookmarks.filter((item) => item.id !== bookmark.id);
+
+  if (!saveBookmarks()) {
+    bookmarks = previous; // keep the page in step with what is actually saved
+    return;
+  }
+  render();
+}
+
+/** Updates the results on every keystroke in the search box. */
+function handleSearch() {
+  filters.search = searchInput.value;
+  render();
+}
+
+/** Updates the results when a different category is chosen. */
+function handleFilterChange() {
+  filters.category = categoryFilter.value;
+  render();
+}
+
+/** The empty state's button: jump to the form so the user can start typing. */
+function handleEmptyAddClick() {
+  titleInput.focus(); // the browser scrolls the field into view
+}
+
+/* --------------------------------------------------------------------------
+   Start-up
+   -------------------------------------------------------------------------- */
+
+function init() {
+  bookmarks = loadBookmarks();
+
+  form.addEventListener('submit', handleAddBookmark);
+  validators.forEach((validator) => {
+    validator.input.addEventListener('input', () => handleFieldInput(validator));
+    validator.input.addEventListener('blur', () => handleFieldBlur(validator));
+  });
+  updateSubmitButton(); // starts disabled because the form is empty
+  bookmarkList.addEventListener('click', handleListClick);
+  emptyAddButton.addEventListener('click', handleEmptyAddClick);
+  searchInput.addEventListener('input', handleSearch);
+  categoryFilter.addEventListener('change', handleFilterChange);
+
+  render();
+}
+
+init();
