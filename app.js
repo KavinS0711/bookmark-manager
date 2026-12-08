@@ -21,7 +21,6 @@ const form = document.getElementById('bookmark-form');
 const titleInput = document.getElementById('title-input');
 const urlInput = document.getElementById('url-input');
 const categoryInput = document.getElementById('category-input');
-const submitButton = document.getElementById('submit-button');
 const formError = document.getElementById('form-error');
 const categoryList = document.getElementById('category-list');
 const searchInput = document.getElementById('search-input');
@@ -117,24 +116,34 @@ function isSafeUrl(value) {
 }
 
 /**
- * The stricter check for new bookmarks: a safe URL that also has a real domain
- * such as "example.com". Without this, "https://hello" would pass.
- * "localhost" is allowed for local test sites.
+ * The stricter check for new bookmarks: a safe URL whose host is a real domain
+ * such as "example.com", "localhost", or an IP address. Without this,
+ * "https://hello" would pass.
  */
 function isValidUrl(value) {
   if (!isSafeUrl(value)) {
     return false;
   }
+  // new URL() has already rejected malformed IPs such as "999.1.1.1" and
+  // rewritten short forms such as "10.1" to the full four-part address
   const { hostname } = new URL(value);
-  return hostname === 'localhost' || /\.[a-z0-9-]{2,}$/i.test(hostname);
+  const isIPv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
+  const isIPv6 = hostname.startsWith('['); // e.g. "[::1]"
+  // A domain must end in a dot and a top-level domain that starts with a letter
+  const hasDomainEnding = /\.[a-z][a-z0-9-]+$/i.test(hostname);
+  return hostname === 'localhost' || isIPv4 || isIPv6 || hasDomainEnding;
 }
 
 /**
  * Lets the user type "example.com" by adding "https://" when no scheme is given.
+ * "localhost:3000" and "example.com:8080" look like they start with a scheme,
+ * so text is only treated as having a scheme when the colon is NOT followed by
+ * a digit (a digit means it's a port number).
  */
 function normalizeUrl(value) {
   const trimmed = value.trim();
-  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const hasScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(trimmed);
+  return hasScheme ? trimmed : `https://${trimmed}`;
 }
 
 /**
@@ -197,6 +206,12 @@ function createBookmarkCard(bookmark) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.textContent = bookmark.url;
+
+  // Hidden on screen but read by screen readers, so the new tab isn't a surprise
+  const newTabHint = document.createElement('span');
+  newTabHint.className = 'visually-hidden';
+  newTabHint.textContent = ' (opens in new tab)';
+  link.append(newTabHint);
 
   const footer = document.createElement('footer');
   footer.className = 'bookmark-footer';
@@ -272,8 +287,9 @@ function render() {
    Form validation
    Each field has a rule that returns an error message, or '' when the value
    is fine. Errors appear under a field once the user has left it (or tried
-   to submit), then update live as they type. The Add button stays disabled
-   until every rule passes.
+   to submit), then update live as they type. The Add button is always
+   enabled: a disabled button can't be reached with the keyboard and gives
+   no reason, so instead pressing it shows every error and focuses the first.
    -------------------------------------------------------------------------- */
 
 const TITLE_MIN_LENGTH = 2;
@@ -328,11 +344,6 @@ function showFieldError(validator) {
   return !message;
 }
 
-/** Enables the Add button only when every field passes its rule. */
-function updateSubmitButton() {
-  submitButton.disabled = !validators.every((v) => !v.validate(v.input.value));
-}
-
 /** Clears every inline error and touched marker, for example after a successful add. */
 function resetValidation() {
   touchedFields.clear();
@@ -340,7 +351,6 @@ function resetValidation() {
     v.error.textContent = '';
     v.input.removeAttribute('aria-invalid');
   });
-  updateSubmitButton();
 }
 
 /** Shows a message that isn't about one field, such as storage being full. */
@@ -363,8 +373,8 @@ function handleAddBookmark(event) {
   event.preventDefault(); // stop the browser from reloading the page
   clearFormError();
 
-  // Check every field and show all errors at once. The button is normally
-  // disabled while anything is invalid; this is a second line of defense.
+  // Check every field, show all errors at once, and move focus to the first
+  // problem so keyboard and screen reader users land right on it.
   validators.forEach((v) => touchedFields.add(v.input));
   const results = validators.map(showFieldError);
   const firstInvalid = validators[results.indexOf(false)];
@@ -390,12 +400,11 @@ function handleAddBookmark(event) {
   render();
 }
 
-/** As the user types: update the button, and the error if the field was already left once. */
+/** As the user types: update the error if the field was already left once. */
 function handleFieldInput(validator) {
   if (touchedFields.has(validator.input)) {
     showFieldError(validator);
   }
-  updateSubmitButton();
 }
 
 /** When the user leaves a field: mark it touched and show its error, if any. */
@@ -420,6 +429,10 @@ function handleListClick(event) {
     return;
   }
 
+  // Remember where the card was, so focus can stay in the same spot afterwards
+  const deleteButtons = [...bookmarkList.querySelectorAll('.btn-delete')];
+  const position = deleteButtons.indexOf(button);
+
   const previous = bookmarks;
   bookmarks = bookmarks.filter((item) => item.id !== bookmark.id);
 
@@ -428,6 +441,22 @@ function handleListClick(event) {
     return;
   }
   render();
+  restoreFocusAfterDelete(position);
+}
+
+/**
+ * The deleted card took its focused Delete button with it, which would drop
+ * keyboard focus back to the top of the page. Instead, focus the card that
+ * moved into its place (or the one before it if the last card was deleted),
+ * or the list heading when no cards are left.
+ */
+function restoreFocusAfterDelete(position) {
+  const remaining = bookmarkList.querySelectorAll('.btn-delete');
+  if (remaining.length > 0) {
+    remaining[Math.min(position, remaining.length - 1)].focus();
+  } else {
+    document.getElementById('list-heading').focus();
+  }
 }
 
 /** Updates the results on every keystroke in the search box. */
@@ -440,6 +469,18 @@ function handleSearch() {
 function handleFilterChange() {
   filters.category = categoryFilter.value;
   render();
+}
+
+/**
+ * Fires when ANOTHER tab changes localStorage (never for this tab's own saves).
+ * Reloading the list keeps every open tab in step, so a save in one tab can't
+ * overwrite bookmarks added in another. key is null when storage was cleared.
+ */
+function handleStorageChange(event) {
+  if (event.key === STORAGE_KEY || event.key === null) {
+    bookmarks = loadBookmarks();
+    render();
+  }
 }
 
 /** The empty state's button: jump to the form so the user can start typing. */
@@ -459,11 +500,11 @@ function init() {
     validator.input.addEventListener('input', () => handleFieldInput(validator));
     validator.input.addEventListener('blur', () => handleFieldBlur(validator));
   });
-  updateSubmitButton(); // starts disabled because the form is empty
   bookmarkList.addEventListener('click', handleListClick);
   emptyAddButton.addEventListener('click', handleEmptyAddClick);
   searchInput.addEventListener('input', handleSearch);
   categoryFilter.addEventListener('change', handleFilterChange);
+  window.addEventListener('storage', handleStorageChange);
 
   render();
 }

@@ -21,26 +21,28 @@
       <!-- novalidate: app.js does the validation so it can show its own messages -->
       <form id="bookmark-form" class="add-form" novalidate>
         <!-- Each field has its own error line below it. aria-describedby makes
-             screen readers read that error when the field is focused. -->
+             screen readers read that error when the field is focused, and
+             aria-live="polite" reads it out as soon as it appears, even if the
+             user has already moved on to the next field. -->
         <div class="field">
           <label for="title-input">Title</label>
           <input id="title-input" name="title" type="text" placeholder="e.g. MDN Web Docs" maxlength="200" required aria-describedby="title-error">
-          <p id="title-error" class="field-error"></p>
+          <p id="title-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
           <label for="url-input">URL</label>
           <input id="url-input" name="url" type="url" placeholder="https://example.com" required aria-describedby="url-error">
-          <p id="url-error" class="field-error"></p>
+          <p id="url-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
           <label for="category-input">Category</label>
           <!-- list="category-list": suggest categories already in use, but allow new ones -->
           <input id="category-input" name="category" type="text" list="category-list" placeholder="e.g. Learning" maxlength="50" required aria-describedby="category-error">
           <datalist id="category-list"></datalist>
-          <p id="category-error" class="field-error"></p>
+          <p id="category-error" class="field-error" aria-live="polite"></p>
         </div>
-        <!-- Disabled by app.js until every field is valid -->
-        <button id="submit-button" type="submit" class="btn btn-primary" disabled>Add bookmark</button>
+        <!-- Always enabled: pressing it with invalid fields shows the errors -->
+        <button type="submit" class="btn btn-primary">Add bookmark</button>
       </form>
       <!-- For problems that aren't about one field, such as storage being full.
            role="alert": screen readers announce it as soon as it appears. -->
@@ -67,7 +69,9 @@
     <!-- Bookmark grid -->
     <section aria-labelledby="list-heading">
       <div class="list-header">
-        <h2 id="list-heading">Your bookmarks</h2>
+        <!-- tabindex="-1": app.js can move focus here (after deleting the last
+             visible card) without adding the heading to the Tab order -->
+        <h2 id="list-heading" tabindex="-1">Your bookmarks</h2>
         <!-- aria-live="polite": the updated count is read out after the user finishes typing -->
         <p id="result-count" class="result-count" aria-live="polite"></p>
       </div>
