@@ -15,22 +15,30 @@
    them, so a theme switch fades smoothly, gradients included (see
    .theme-transition near the end). Browsers without @property just switch
    instantly. */
-@property --color-bg { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-surface { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-page { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-card { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-recessed { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-text { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-border { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-input-border { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-accent { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-accent-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-accent-border { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-accent-ring { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-input-focus { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-primary { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-primary-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-on-primary-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-button { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-button-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-on-button { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-start { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-end { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-danger { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-danger-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-text { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-focus { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-chip { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-chip-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-brand-icon { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-error { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-error-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
 /* --- Light theme (default) --- */
 :root {
@@ -38,85 +46,102 @@
      arrow, the search box's clear button) to match */
   color-scheme: light;
 
-  --color-bg: #f4f6fb;
-  --color-surface: #ffffff;
-  --color-text: #1e293b;
-  --color-muted: #475569;         /* 7:1+ on white and on the page background */
-  --color-border: #e2e8f0;        /* decorative borders (cards, panels) */
-  --color-input-border: #808b9c;  /* 3.4:1 on white, so field edges are visible */
+  --color-page: #f6f8fb;          /* page background */
+  --color-card: #ffffff;          /* cards and the Quick save panel */
+  --color-recessed: #f1f5f9;      /* inset fields, chips, the "/" key hint */
+  --color-text: #0f172a;
+  --color-muted: #475569;         /* 6.9:1+ on every background above */
+  --color-border: #e2e8f0;        /* decorative card outlines */
+  --color-input-border: #8792a3;  /* 3:1+ on white, so field edges are visible */
+  --color-input-focus: #ffffff;   /* a field lightens to the card color while typing */
 
-  /* Blue used as TEXT: links, tags, the focus outline */
-  --color-accent: #2563eb;
-  --color-accent-soft: #eff6ff;   /* pale blue behind tags and the empty state */
-  --color-accent-border: #bfdbfe; /* the empty state's dashed outline */
-  --color-accent-ring: rgba(37, 99, 235, 0.08); /* halo around the empty-state icon */
+  /* Blue used as TEXT or an outline: links, the focus outline */
+  --color-primary: #1d4ed8;
+  --color-primary-soft: #eff6ff;  /* pale blue behind monograms and badges */
+  --color-on-primary-soft: #1e40af;
 
-  /* Blue used BEHIND white text: the Add buttons. Kept separate from
-     --color-accent because dark mode needs a lighter blue for text but a
-     darker one behind white text. */
-  --color-button: #2563eb;
-  --color-button-hover: #1d4ed8;
+  /* The filled Add buttons */
+  --color-button: #1d4ed8;
+  --color-button-hover: #1e3a8a;
+  --color-on-button: #ffffff;
 
-  /* The header's gradient, from top-left to bottom-right */
-  --color-header-start: #1d4ed8;
-  --color-header-end: #2563eb;
+  /* The header band, top to bottom, and what sits on it */
+  --color-header-start: #1e3a8a;
+  --color-header-end: #1d4ed8;
+  --color-header-text: #ffffff;
+  --color-header-muted: #ffffff;
+  --color-header-focus: #ffffff;  /* the usual blue outline would vanish on blue */
+  --color-header-chip: rgba(255, 255, 255, 0.15);       /* toggle and logo badge */
+  --color-header-chip-hover: rgba(255, 255, 255, 0.25);
+  --color-brand-icon: #ffffff;
 
-  --color-danger: #b91c1c;        /* darker than before: 4.5:1+ on its pale background too */
-  --color-danger-soft: #fef2f2;
+  --color-error: #b91c1c;
+  --color-error-soft: #fef2f2;
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 10px 24px rgba(15, 23, 42, 0.12);
+  --shadow-command: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 4px 16px -2px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 /* --- Dark theme --- */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-bg: #0f172a;
-  --color-surface: #1e293b;
-  --color-text: #e2e8f0;
-  --color-muted: #a5b4c8;
-  --color-border: #334155;
-  --color-input-border: #718096;
+  --color-page: #0b1120;
+  --color-card: #111827;
+  --color-recessed: #1e293b;
+  --color-text: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-border: #1e293b;
+  --color-input-border: #64748b;
+  --color-input-focus: #0b1120;   /* a field darkens to the page color while typing */
 
-  --color-accent: #7cb4fb;        /* lighter blue so links read on dark cards */
-  --color-accent-soft: #1c3456;
-  --color-accent-border: #2c4a7a;
-  --color-accent-ring: rgba(124, 180, 251, 0.12);
+  --color-primary: #60a5fa;       /* lighter blue so it reads on dark backgrounds */
+  --color-primary-soft: #1e293b;
+  --color-on-primary-soft: #93c5fd;
 
-  --color-button: #2563eb;
-  --color-button-hover: #1d4ed8;
+  /* Light blue buttons with dark text, as in the design */
+  --color-button: #60a5fa;
+  --color-button-hover: #93c5fd;
+  --color-on-button: #0b1120;
 
-  --color-header-start: #1e3a8a;
-  --color-header-end: #1e40af;
+  --color-header-start: #0f172a;
+  --color-header-end: #111827;
+  --color-header-text: #f8fafc;
+  --color-header-muted: #94a3b8;
+  --color-header-focus: #60a5fa;
+  --color-header-chip: #1e293b;
+  --color-header-chip-hover: #334155;
+  --color-brand-icon: #60a5fa;
 
-  /* Bright red so small error text stands out: 7.7:1 on the cards (above
-     the stricter 7:1 AAA level), while staying clearly red, not pink */
-  --color-danger: #fca5a5;
-  --color-danger-soft: #3b1f2a;
+  --color-error: #fca5a5;         /* bright red: 9:1 on the cards */
+  --color-error-soft: #450a0a;
 
   /* Shadows barely show on a dark page, so they're stronger here and the
-     cards' borders do most of the work of separating them */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.5);
+     cards' outlines do most of the work of separating them */
+  --shadow-command: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-card-hover: 0 4px 16px -2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 /* --- Sizes and fonts (the same in both themes) --- */
 :root {
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
 
+  --page-width: 920px;
+
+  /* System fonts: they look native everywhere and need no download, so the
+     page stays private and works offline */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
 }
 
 /* ==========================================================================
@@ -130,17 +155,20 @@
 
 body {
   margin: 0;
+  min-height: 100vh;
   font-family: var(--font);
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--color-text);
-  background: var(--color-bg);
+  background: var(--color-page);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
-h3 {
+h3,
+p {
   margin: 0;
-  line-height: 1.25;
 }
 
 /* The `hidden` attribute must win over any display rule set below */
@@ -148,14 +176,15 @@ h3 {
   display: none !important;
 }
 
-/* Clear keyboard focus outline on every interactive element */
+/* Clear keyboard focus outline on every interactive element. An outline
+   (not a box-shadow ring) stays visible in Windows high-contrast mode. */
 :focus-visible {
-  outline: 3px solid var(--color-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 /* Hides text on screen but keeps it for screen readers,
-   e.g. the "(opens in new tab)" note on bookmark links */
+   e.g. the field labels and the "(opens in new tab)" note on links */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -168,43 +197,96 @@ h3 {
   border: 0;
 }
 
+/* Line icons drawn in the current text color */
+.icon {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* ==========================================================================
    Header
    ========================================================================== */
 .site-header {
+  /* Extra space at the bottom for the Quick save card to overlap */
+  padding: var(--space-6) 0 48px;
+  background: linear-gradient(180deg, var(--color-header-start), var(--color-header-end));
+}
+
+.header-inner {
   position: relative; /* anchors the theme toggle in the corner */
-  padding: var(--space-8) var(--space-4) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 0 var(--space-6);
   text-align: center;
-  color: #fff;
-  /* White text keeps at least 4.5:1 contrast across the whole gradient */
-  background: linear-gradient(135deg, var(--color-header-start), var(--color-header-end));
 }
 
-/* The page's usual blue focus outline would vanish on the blue header */
 .site-header :focus-visible {
-  outline-color: #fff;
+  outline-color: var(--color-header-focus);
 }
 
-/* Round sun/moon button in the header's top-right corner */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Small rounded square holding the bookmark icon */
+.brand-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-brand-icon);
+  background: var(--color-header-chip);
+  border-radius: var(--radius-md);
+}
+
+.site-header h1 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-header-text);
+}
+
+.tagline {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-header-muted);
+}
+
+/* Pill-shaped theme toggle in the header's top-right corner */
 .theme-toggle {
   position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
-  display: grid;
-  place-items: center;
-  width: 2.75rem;  /* 44px: a comfortable touch target */
-  height: 2.75rem;
-  padding: 0;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
+  top: 0;
+  right: var(--space-6);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-header-text);
+  background: var(--color-header-chip);
+  border: none;
+  border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.15s;
 }
 
 .theme-toggle:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--color-header-chip-hover);
 }
 
 /* Show the moon in light mode (press for dark) and the sun in dark mode
@@ -218,171 +300,287 @@ h3 {
   display: block;
 }
 
-.site-header h1 {
-  font-size: 2rem;
-  letter-spacing: -0.02em;
-}
-
-.tagline {
-  margin: var(--space-2) 0 0;
+/* On phones the toggle shows just its icon, to leave room for the title */
+.theme-label {
+  display: none;
 }
 
 /* ==========================================================================
    Layout
    ========================================================================== */
 .container {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-6);
-  max-width: 1100px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4) var(--space-8);
-}
-
-/* White card used for the form and the search area */
-.panel {
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.panel h2 {
-  margin-bottom: var(--space-4);
-  font-size: 1.125rem;
+  padding: 0 var(--space-6) var(--space-8);
 }
 
 /* ==========================================================================
-   Form fields
+   Quick save (the add form)
    ========================================================================== */
+.quick-save {
+  margin-top: -24px; /* overlaps the header's bottom edge, like a command bar */
+  padding: var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-command);
+}
+
+.quick-save-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* Small uppercase section label, e.g. "QUICK SAVE" */
+.eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.mono-note {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+/* Stacked on phones; one row on wider screens (see media queries below).
+   align-items: start keeps the fields lined up when error lines differ. */
+.add-form {
+  display: grid;
+  gap: var(--space-2);
+  align-items: start;
+}
+
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-.field label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
+/* Shared look for every text box and the category dropdown */
 input,
 select {
   width: 100%;
-  padding: var(--space-3) var(--space-3);
+  height: 40px;
+  padding: 0 var(--space-4);
   font: inherit;
-  color: inherit;
-  background: var(--color-surface);
+  color: var(--color-text);
+  background: var(--color-card);
   border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-sm);
-  transition: border-color 0.15s;
+  border-radius: var(--radius-md);
+  transition: border-color 0.15s, background-color 0.15s;
 }
 
-/* Blue border on the focused field. The solid outline comes from the
-   :focus-visible rule above; it's kept (not removed) because it stays
-   visible in Windows high-contrast mode, where shadows disappear. */
+/* Full muted color (not faded): with the labels hidden, the placeholder is
+   the visible label, so it needs full 4.5:1 contrast */
+input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/* The add form's fields are inset: a recessed fill that brightens while typing.
+   Slimmer side padding so the placeholders, which act as the visible labels,
+   fit in full when the three fields share one row. */
+.add-form input {
+  padding: 0 12px;
+  background: var(--color-recessed);
+}
+
+.add-form input:focus {
+  background: var(--color-input-focus);
+}
+
 input:focus,
 select:focus {
-  border-color: var(--color-accent);
+  border-color: var(--color-primary);
 }
 
 /* Red border on fields that app.js marks as invalid */
 input[aria-invalid="true"] {
-  border-color: var(--color-danger);
+  border-color: var(--color-error);
 }
 
-/* Stacked on phones; one row on wider screens (see media query below) */
-.add-form,
-.controls {
-  display: grid;
-  gap: var(--space-4);
-}
-
-/* Inline error under a field. min-height keeps the space reserved even when
-   empty, so the form doesn't jump up and down as errors appear and disappear. */
+/* Inline error under a field; takes no space until there's a message */
 .field-error {
-  min-height: 1.25rem;
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
-  color: var(--color-danger);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-error);
+}
+
+.field-error:empty {
+  display: none;
 }
 
 .form-error {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
-  font-size: 0.875rem;
-  color: var(--color-danger);
-  background: var(--color-danger-soft);
-  border-radius: var(--radius-sm);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-error);
+  background: var(--color-error-soft);
+  border-radius: var(--radius-md);
 }
 
 /* ==========================================================================
    Buttons
    ========================================================================== */
 .btn {
-  padding: var(--space-3) var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 var(--space-4);
   font: inherit;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, transform 0.1s;
-}
-
-.btn:active {
-  transform: translateY(1px);
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .btn-primary {
-  color: #fff;
+  color: var(--color-on-button);
   background: var(--color-button);
-  box-shadow: var(--shadow-sm);
 }
 
 .btn-primary:hover {
   background: var(--color-button-hover);
 }
 
-.btn-delete {
-  padding: var(--space-1) var(--space-3);
-  font-size: 0.875rem;
-  color: var(--color-muted);
-  background: transparent;
+/* Outlined button, e.g. "Clear filters" in the no-matches panel */
+.btn-secondary {
+  height: 36px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid var(--color-input-border);
 }
 
-.btn-delete:hover {
-  color: var(--color-danger);
-  background: var(--color-danger-soft);
+.btn-secondary:hover {
+  background: var(--color-recessed);
+}
+
+/* Text-only button that looks like a link */
+.link-button {
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   Toolbar (search, category filter, count)
+   ========================================================================== */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.toolbar-filters {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toolbar-filters select {
+  width: auto;
+  padding: 0 var(--space-2) 0 var(--space-4);
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  max-width: 28rem;
+}
+
+.search-box input {
+  padding: 0 40px 0 36px; /* room for the magnifier on the left and "/" on the right */
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+/* The "/" key hint; hidden once there's text, where the browser's own
+   clear button appears instead */
+.search-kbd {
+  position: absolute;
+  right: 10px;
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-muted);
+  background: var(--color-recessed);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.search-box input:not(:placeholder-shown) ~ .search-kbd {
+  display: none;
+}
+
+.toolbar-status {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.result-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums; /* digits don't jiggle as the count changes */
+  color: var(--color-muted);
 }
 
 /* ==========================================================================
    Bookmark grid
    ========================================================================== */
-.list-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
 
-.list-header h2 {
-  font-size: 1.125rem;
-}
-
-.result-count {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-muted);
-}
-
-/* As many 260px+ columns as fit; the browser reflows them on resize */
+/* One column on phones, two on tablets, three on desktops.
+   minmax(0, 1fr), not plain 1fr: otherwise a long URL that can't wrap
+   stretches its column, making cards uneven or wider than a phone screen. */
 .bookmark-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -392,133 +590,247 @@ input[aria-invalid="true"] {
 .bookmark-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-4);
   height: 100%;
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  background: var(--color-surface);
+  padding: var(--space-4);
+  background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.2s, transform 0.2s;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.15s, transform 0.15s;
 }
 
 /* Lift the card slightly on hover */
 .bookmark-card:hover {
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-card-hover);
   transform: translateY(-2px);
 }
 
-.bookmark-title {
-  font-size: 1rem;
-  overflow-wrap: anywhere;
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-/* Long URLs wrap instead of stretching the card */
-.bookmark-url {
-  font-size: 0.875rem;
-  color: var(--color-accent);
+/* Rounded square with the title's first letter */
+.monogram {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-on-primary-soft);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+}
+
+.card-meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0; /* lets long titles and URLs shrink and get "…" */
+}
+
+.card-title {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The title is the link. Long titles end in "…"; the full title shows on hover. */
+.card-title a {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
   text-decoration: none;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.bookmark-url:hover {
-  text-decoration: underline;
+.card-title a:hover {
+  color: var(--color-primary);
 }
 
-/* Footer row: category tag on the left, delete button on the right */
-.bookmark-footer {
+/* Short form of the address, e.g. "developer.mozilla.org/en-US/docs" */
+.card-url {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Footer row: category chip on the left, delete icon on the right */
+.card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-top: auto;
   padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
 }
 
-.category-tag {
-  padding: var(--space-1) var(--space-3);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
-  border-radius: 999px;
-  overflow-wrap: anywhere;
-}
-
-/* --- First-visit empty state: icon, heading, message and button --- */
-.empty-state {
-  display: flex;
-  flex-direction: column;
+/* Category chip: pressing it filters the list to that category */
+.chip {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 3rem var(--space-6);
-  text-align: center;
-  /* Card color fading into pale blue, with a soft blue dashed outline */
-  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-accent-soft) 100%);
-  border: 2px dashed var(--color-accent-border);
-  border-radius: var(--radius-lg);
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  overflow: hidden;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--color-recessed);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
 }
 
-/* Round blue badge holding the bookmark icon, gently floating up and down */
-.empty-icon {
-  display: grid;
+.chip:hover,
+.chip[aria-pressed="true"] {
+  color: var(--color-on-primary-soft);
+  background: var(--color-primary-soft);
+}
+
+.btn-delete {
+  display: inline-grid;
+  flex-shrink: 0;
   place-items: center;
-  width: 96px;
-  height: 96px;
-  margin-bottom: var(--space-2);
-  color: var(--color-accent);
-  background: var(--color-surface);
-  border-radius: 50%;
-  box-shadow: 0 0 0 8px var(--color-accent-ring), var(--shadow-md);
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-6px); }
-}
-
-.empty-title {
-  font-size: 1.25rem;
-}
-
-.empty-text {
-  max-width: 40ch; /* keep lines short enough to read comfortably */
-  margin: 0 0 var(--space-2);
+  width: 28px;
+  height: 28px;
+  padding: 0;
   color: var(--color-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
 }
 
-/* --- No search results: a quieter message --- */
-.no-results {
-  margin: 0;
-  padding: var(--space-8) var(--space-4);
-  text-align: center;
-  color: var(--color-muted);
-  background: var(--color-surface);
-  border: 2px dashed var(--color-border);
-  border-radius: var(--radius-md);
+.btn-delete:hover {
+  color: var(--color-error);
+  background: var(--color-error-soft);
 }
 
 /* ==========================================================================
-   Wider screens: put the form fields and search controls on one row
+   Empty and no-matches panels
    ========================================================================== */
-@media (min-width: 720px) {
-  /* align-items: start keeps the inputs lined up even when the error lines
-     under them differ in height */
+.state-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  text-align: center;
+  background: var(--color-card);
+  border: 1px dashed var(--color-input-border);
+  border-radius: var(--radius-lg);
+}
+
+.state-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-lg);
+}
+
+.state-icon {
+  color: var(--color-muted);
+}
+
+.state-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 24rem;
+}
+
+.state-text h3 {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.state-text p {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-muted);
+}
+
+/* ==========================================================================
+   Wider screens
+   ========================================================================== */
+@media (min-width: 640px) {
+  .site-header h1 {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.025em;
+  }
+
+  .theme-label {
+    display: inline;
+  }
+
+  .quick-save {
+    padding: var(--space-6);
+  }
+
+  .toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .bookmark-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The add form's layout steps are set by its placeholders: each needs about
+   190px to show in full, and with the labels hidden they're the only
+   visible labels, so they must never be cut off. */
+
+/* Medium widths: the three fields share a row, the button sits below them */
+@media (min-width: 700px) {
   .add-form {
-    grid-template-columns: 1fr 1.5fr 1fr auto;
-    align-items: start;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* Push the button down by one label height (0.875rem × 1.5 line height
-     plus the 0.25rem gap) so it lines up with the inputs */
   .add-form .btn-primary {
-    margin-top: calc(0.875rem * 1.5 + var(--space-1));
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+/* Wide enough for everything on one row, as in the design */
+@media (min-width: 860px) {
+  .add-form {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   }
 
-  .controls {
-    grid-template-columns: 1fr 220px;
-    align-items: end;
+  .add-form .btn-primary {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .bookmark-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -532,20 +844,20 @@ input[aria-invalid="true"] {
    ========================================================================== */
 :root.theme-transition {
   transition:
-    --color-bg 0.3s ease, --color-surface 0.3s ease, --color-text 0.3s ease,
-    --color-muted 0.3s ease, --color-border 0.3s ease, --color-input-border 0.3s ease,
-    --color-accent 0.3s ease, --color-accent-soft 0.3s ease,
-    --color-accent-border 0.3s ease, --color-accent-ring 0.3s ease,
-    --color-button 0.3s ease, --color-button-hover 0.3s ease,
+    --color-page 0.3s ease, --color-card 0.3s ease, --color-recessed 0.3s ease,
+    --color-text 0.3s ease, --color-muted 0.3s ease, --color-border 0.3s ease,
+    --color-input-border 0.3s ease, --color-input-focus 0.3s ease,
+    --color-primary 0.3s ease, --color-primary-soft 0.3s ease, --color-on-primary-soft 0.3s ease,
+    --color-button 0.3s ease, --color-button-hover 0.3s ease, --color-on-button 0.3s ease,
     --color-header-start 0.3s ease, --color-header-end 0.3s ease,
-    --color-danger 0.3s ease, --color-danger-soft 0.3s ease;
+    --color-header-text 0.3s ease, --color-header-muted 0.3s ease, --color-header-focus 0.3s ease,
+    --color-header-chip 0.3s ease, --color-header-chip-hover 0.3s ease, --color-brand-icon 0.3s ease,
+    --color-error 0.3s ease, --color-error-soft 0.3s ease;
 }
 
 /* Shadows aren't single colors, so they fade on the elements that use them */
-:root.theme-transition .panel,
-:root.theme-transition .bookmark-card,
-:root.theme-transition .btn-primary,
-:root.theme-transition .empty-icon {
+:root.theme-transition .quick-save,
+:root.theme-transition .bookmark-card {
   transition: box-shadow 0.3s ease;
 }
 

@@ -23,112 +23,150 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <!-- Icons are inline SVGs rather than an icon font, so the page makes no
+       network requests and works offline. aria-hidden on each one: the text
+       or label next to it already says what it means. -->
+
+  <!-- Deep blue header band. The Quick save card below overlaps its bottom edge. -->
   <header class="site-header">
-    <h1>Bookmarks</h1>
-    <p class="tagline">Save, organize and find your favorite links.</p>
-    <!-- Theme toggle. The name stays "Dark mode" and aria-pressed says
-         whether it's on, which screen readers announce as "toggle button,
-         pressed / not pressed". app.js keeps aria-pressed up to date. -->
-    <button id="theme-toggle" type="button" class="theme-toggle"
-            aria-label="Dark mode" aria-pressed="false" title="Dark mode">
-      <!-- Moon: shown in light mode. aria-hidden: the label already names the button -->
-      <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"
-           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
-      </svg>
-      <!-- Sun: shown in dark mode -->
-      <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"
-           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="4"/>
-        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
-      </svg>
-    </button>
+    <div class="header-inner">
+      <!-- Theme toggle. Its visible text and accessible name both say what
+           pressing it will do ("Dark" / "Switch to dark theme"); app.js
+           updates them after every switch. -->
+      <button id="theme-toggle" type="button" class="theme-toggle" aria-label="Switch to dark theme">
+        <svg class="icon icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+        </svg>
+        <svg class="icon icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+        </svg>
+        <span id="theme-label" class="theme-label">Dark</span>
+      </button>
+
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18">
+            <path d="M7 3h10a1 1 0 0 1 1 1v17l-6-3.5L6 21V4a1 1 0 0 1 1-1z"/>
+          </svg>
+        </span>
+        <h1>Bookmarks</h1>
+      </div>
+      <p class="tagline">Save, organize, and find your favorite links — private in your browser.</p>
+    </div>
   </header>
 
   <main class="container">
-    <!-- Add bookmark form -->
-    <section class="panel" aria-labelledby="add-heading">
-      <h2 id="add-heading">Add a bookmark</h2>
+    <!-- Quick save: the add form, styled as a floating card -->
+    <section class="quick-save" aria-labelledby="add-heading">
+      <div class="quick-save-header">
+        <h2 id="add-heading" class="eyebrow">Quick save</h2>
+        <span class="mono-note">Local storage</span>
+      </div>
+
       <!-- novalidate: app.js does the validation so it can show its own messages -->
       <form id="bookmark-form" class="add-form" novalidate>
-        <!-- Each field has its own error line below it. aria-describedby makes
-             screen readers read that error when the field is focused, and
-             aria-live="polite" reads it out as soon as it appears, even if the
-             user has already moved on to the next field. -->
+        <!-- Each field's label is hidden on screen (the placeholder shows what
+             to type) but still read by screen readers. Each field has its own
+             error line: aria-describedby reads it when the field is focused,
+             and aria-live="polite" reads it out as soon as it appears. -->
         <div class="field">
-          <label for="title-input">Title</label>
-          <input id="title-input" name="title" type="text" placeholder="e.g. MDN Web Docs" maxlength="200" required aria-describedby="title-error">
+          <label for="title-input" class="visually-hidden">Title</label>
+          <input id="title-input" name="title" type="text" maxlength="200" required
+                 placeholder="Title (e.g. MDN Web Docs)" aria-describedby="title-error">
           <p id="title-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
-          <label for="url-input">URL</label>
-          <input id="url-input" name="url" type="url" placeholder="https://example.com" required aria-describedby="url-error">
+          <label for="url-input" class="visually-hidden">URL</label>
+          <!-- type="text" + inputmode="url": phones show the URL keyboard, but the
+               browser doesn't reject "example.com" before app.js can add https:// -->
+          <input id="url-input" name="url" type="text" inputmode="url" required
+                 placeholder="URL (e.g. example.com)" aria-describedby="url-error">
           <p id="url-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
-          <label for="category-input">Category</label>
+          <label for="category-input" class="visually-hidden">Category</label>
           <!-- list="category-list": suggest categories already in use, but allow new ones -->
-          <input id="category-input" name="category" type="text" list="category-list" placeholder="e.g. Learning" maxlength="50" required aria-describedby="category-error">
+          <input id="category-input" name="category" type="text" maxlength="50" required
+                 list="category-list" placeholder="Category (e.g. Design)" aria-describedby="category-error">
           <datalist id="category-list"></datalist>
           <p id="category-error" class="field-error" aria-live="polite"></p>
         </div>
         <!-- Always enabled: pressing it with invalid fields shows the errors -->
-        <button type="submit" class="btn btn-primary">Add bookmark</button>
+        <button type="submit" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          Add bookmark
+        </button>
       </form>
+
       <!-- For problems that aren't about one field, such as storage being full.
            role="alert": screen readers announce it as soon as it appears. -->
       <p id="form-error" class="form-error" role="alert" hidden></p>
     </section>
 
-    <!-- Search and category filter -->
-    <section class="panel" aria-labelledby="find-heading">
-      <h2 id="find-heading">Find bookmarks</h2>
-      <div class="controls">
-        <div class="field field-grow">
-          <label for="search-input">Search</label>
-          <input id="search-input" type="search" placeholder="Search by title or URL">
+    <!-- Search and category filter: a light toolbar with no box around it -->
+    <section class="toolbar" aria-label="Find bookmarks">
+      <div class="toolbar-filters">
+        <div class="search-box">
+          <svg class="icon search-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="M20 20l-3.5-3.5"/>
+          </svg>
+          <label for="search-input" class="visually-hidden">Search bookmarks by title or URL</label>
+          <!-- aria-keyshortcuts: tells screen readers that "/" jumps here -->
+          <input id="search-input" type="search" placeholder="Search titles or URLs…" aria-keyshortcuts="/">
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
         </div>
-        <div class="field">
-          <label for="category-filter">Category</label>
-          <select id="category-filter">
-            <option value="">All categories</option>
-          </select>
-        </div>
+        <label for="category-filter" class="visually-hidden">Filter by category</label>
+        <select id="category-filter">
+          <option value="">All categories</option>
+        </select>
+      </div>
+
+      <div class="toolbar-status">
+        <!-- Shown only while a search or category filter is active -->
+        <button id="clear-filters" type="button" class="link-button" hidden>Clear filters</button>
+        <!-- aria-live="polite": the updated count is read out after the user finishes typing -->
+        <p id="result-count" class="result-count" aria-live="polite"></p>
       </div>
     </section>
 
     <!-- Bookmark grid -->
     <section aria-labelledby="list-heading">
-      <div class="list-header">
-        <!-- tabindex="-1": app.js can move focus here (after deleting the last
-             visible card) without adding the heading to the Tab order -->
-        <h2 id="list-heading" tabindex="-1">Your bookmarks</h2>
-        <!-- aria-live="polite": the updated count is read out after the user finishes typing -->
-        <p id="result-count" class="result-count" aria-live="polite"></p>
-      </div>
+      <!-- Hidden on screen; tabindex="-1" lets app.js move focus here after the
+           last visible card is deleted, without adding it to the Tab order -->
+      <h2 id="list-heading" class="visually-hidden" tabindex="-1">Your bookmarks</h2>
       <ul id="bookmark-list" class="bookmark-grid"></ul>
 
       <!-- Shown only when no bookmarks have been saved yet -->
-      <div id="empty-state" class="empty-state" hidden>
-        <!-- aria-hidden: the icon is decoration; the heading says the same thing -->
-        <div class="empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor"
-               stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <!-- A bookmark ribbon with a plus sign inside -->
+      <div id="empty-state" class="state-panel" hidden>
+        <span class="state-badge" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" width="24" height="24">
             <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>
             <path d="M12 7.5v6M9 10.5h6"/>
           </svg>
+        </span>
+        <div class="state-text">
+          <h3>Your collection starts here</h3>
+          <p>Save the sites you love so they're always one click away. Add your first bookmark above.</p>
         </div>
-        <h3 class="empty-title">Your collection starts here</h3>
-        <p class="empty-text">
-          Save the sites you love so they're always one click away.
-          Add your first bookmark to get started.
-        </p>
         <button id="empty-add-button" type="button" class="btn btn-primary">Add your first bookmark</button>
       </div>
 
       <!-- Shown when there are bookmarks but none match the search or filter -->
-      <p id="no-results" class="no-results" hidden>No bookmarks match your search.</p>
+      <div id="no-results" class="state-panel" hidden>
+        <svg class="icon state-icon" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="M20 20l-3.5-3.5M4 4l16 16"/>
+        </svg>
+        <div class="state-text">
+          <h3>No matching bookmarks</h3>
+          <p>Try a different search term or reset the category filter.</p>
+        </div>
+        <button id="no-results-clear" type="button" class="btn btn-secondary">Clear filters</button>
+      </div>
     </section>
   </main>
 </body>

@@ -41,8 +41,11 @@ const bookmarkList = document.getElementById('bookmark-list');
 const emptyState = document.getElementById('empty-state');
 const emptyAddButton = document.getElementById('empty-add-button');
 const noResults = document.getElementById('no-results');
+const noResultsClear = document.getElementById('no-results-clear');
+const clearFiltersButton = document.getElementById('clear-filters');
 const resultCount = document.getElementById('result-count');
 const themeToggle = document.getElementById('theme-toggle');
+const themeLabel = document.getElementById('theme-label');
 
 /* --------------------------------------------------------------------------
    State
@@ -151,8 +154,13 @@ function applyTheme(theme, { fade = false } = {}) {
   }
 
   root.dataset.theme = theme;
-  // "pressed" = dark mode is on
-  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+
+  // The toggle names the theme it switches TO. Its visible word ("Dark")
+  // is part of its accessible name ("Switch to dark theme"), so voice
+  // control users can say what they see.
+  const other = theme === 'dark' ? 'light' : 'dark';
+  themeLabel.textContent = other === 'dark' ? 'Dark' : 'Light';
+  themeToggle.setAttribute('aria-label', `Switch to ${other} theme`);
 }
 
 /** The toggle button: switch theme and remember the choice. */
@@ -246,6 +254,27 @@ function normalizeCategory(value) {
   return existing || cleaned;
 }
 
+/**
+ * A short, readable form of a URL for the cards: no scheme, no "www.", and
+ * no trailing "/" on the home page. "https://www.example.com/" → "example.com".
+ * The link itself still goes to the full URL.
+ */
+function formatDisplayUrl(value) {
+  try {
+    const url = new URL(value);
+    const host = url.host.replace(/^www\./, ''); // .host keeps the port, e.g. "localhost:3000"
+    const path = url.pathname === '/' ? '' : url.pathname;
+    return host + path;
+  } catch {
+    return value;
+  }
+}
+
+/** True while a search or category filter is narrowing the list. */
+function isFiltering() {
+  return Boolean(filters.search.trim() || filters.category);
+}
+
 /** Returns the distinct categories in use, sorted alphabetically. */
 function getCategories() {
   const unique = new Set(bookmarks.map((bookmark) => bookmark.category));
@@ -276,6 +305,27 @@ function getVisibleBookmarks() {
    as "<script>" is shown as plain text instead of being run as HTML.
    -------------------------------------------------------------------------- */
 
+/**
+ * Builds a line icon like the ones in index.html. pathData is the SVG path.
+ * aria-hidden: the button or text next to it already says what it means.
+ */
+function createIcon(pathData, size) {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', pathData);
+  svg.append(path);
+  return svg;
+}
+
+// A trash can, for the Delete buttons
+const TRASH_ICON = 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
+
 /** Builds the card for one bookmark. */
 function createBookmarkCard(bookmark) {
   const item = document.createElement('li');
@@ -283,41 +333,72 @@ function createBookmarkCard(bookmark) {
   const card = document.createElement('article');
   card.className = 'bookmark-card';
 
-  const title = document.createElement('h3');
-  title.className = 'bookmark-title';
-  title.textContent = bookmark.title;
+  // --- Top: monogram, then title link and short URL ---
+  const top = document.createElement('div');
+  top.className = 'card-top';
 
-  // Open in a new tab; "noopener noreferrer" stops the new page from controlling this one
+  // First letter of the title. [...title] splits by character, so a title
+  // starting with an emoji keeps the whole emoji. Decoration only.
+  const monogram = document.createElement('span');
+  monogram.className = 'monogram';
+  monogram.setAttribute('aria-hidden', 'true');
+  monogram.textContent = ([...bookmark.title][0] || '?').toUpperCase();
+
+  const meta = document.createElement('div');
+  meta.className = 'card-meta';
+
+  const title = document.createElement('h3');
+  title.className = 'card-title';
+
+  // The title is the link. Open in a new tab; "noopener noreferrer" stops
+  // the new page from controlling this one. title= shows the full text on
+  // hover when a long title is cut short with "…".
   const link = document.createElement('a');
-  link.className = 'bookmark-url';
   link.href = bookmark.url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.textContent = bookmark.url;
+  link.title = bookmark.title;
+  link.textContent = bookmark.title;
 
   // Hidden on screen but read by screen readers, so the new tab isn't a surprise
   const newTabHint = document.createElement('span');
   newTabHint.className = 'visually-hidden';
   newTabHint.textContent = ' (opens in new tab)';
   link.append(newTabHint);
+  title.append(link);
 
+  const url = document.createElement('p');
+  url.className = 'card-url';
+  url.textContent = formatDisplayUrl(bookmark.url);
+
+  meta.append(title, url);
+  top.append(monogram, meta);
+
+  // --- Footer: category chip and delete button ---
   const footer = document.createElement('footer');
-  footer.className = 'bookmark-footer';
+  footer.className = 'card-footer';
 
-  const tag = document.createElement('span');
-  tag.className = 'category-tag';
-  tag.textContent = bookmark.category;
+  // Pressing the chip shows only this category (pressing again shows all).
+  // aria-pressed tells screen readers whether that filter is on.
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.className = 'chip';
+  chip.dataset.category = bookmark.category;
+  chip.textContent = bookmark.category;
+  chip.setAttribute('aria-label', `Filter by category: ${bookmark.category}`);
+  chip.setAttribute('aria-pressed', String(filters.category === bookmark.category));
 
   // data-id tells the shared click handler which bookmark to delete
   const deleteButton = document.createElement('button');
   deleteButton.type = 'button';
-  deleteButton.className = 'btn btn-delete';
+  deleteButton.className = 'btn-delete';
   deleteButton.dataset.id = bookmark.id;
-  deleteButton.textContent = 'Delete';
   deleteButton.setAttribute('aria-label', `Delete bookmark ${bookmark.title}`);
+  deleteButton.title = 'Delete';
+  deleteButton.append(createIcon(TRASH_ICON, 16));
 
-  footer.append(tag, deleteButton);
-  card.append(title, link, footer);
+  footer.append(chip, deleteButton);
+  card.append(top, footer);
   item.append(card);
   return item;
 }
@@ -361,6 +442,9 @@ function renderCount(visibleCount) {
   } else {
     resultCount.textContent = `Showing ${visibleCount} of ${total}`;
   }
+
+  // "Clear filters" appears only while a search or filter is active
+  clearFiltersButton.hidden = !isFiltering();
 }
 
 /** Redraws everything from the current state. Called after every change. */
@@ -502,10 +586,16 @@ function handleFieldBlur(validator) {
 }
 
 /**
- * Handles clicks anywhere in the grid. One listener covers every Delete button,
- * including buttons on cards added later.
+ * Handles clicks anywhere in the grid. One listener covers every category
+ * chip and Delete button, including those on cards added later.
  */
 function handleListClick(event) {
+  const chip = event.target.closest('.chip');
+  if (chip) {
+    handleChipClick(chip);
+    return;
+  }
+
   const button = event.target.closest('.btn-delete');
   if (!button) {
     return;
@@ -547,6 +637,54 @@ function restoreFocusAfterDelete(position) {
   }
 }
 
+/**
+ * A category chip: show only that category, or all of them if it's already
+ * the active filter. The cards are redrawn, so focus goes back to the same
+ * card's chip (if it's still shown) instead of falling to the top of the page.
+ */
+function handleChipClick(chip) {
+  const category = chip.dataset.category;
+  const card = chip.closest('li');
+  const bookmarkId = card.querySelector('.btn-delete').dataset.id;
+
+  filters.category = filters.category === category ? '' : category;
+  render();
+
+  const sameCard = bookmarkList.querySelector(`.btn-delete[data-id="${CSS.escape(bookmarkId)}"]`);
+  if (sameCard) {
+    sameCard.closest('li').querySelector('.chip').focus();
+  }
+}
+
+/**
+ * Both "Clear filters" buttons: empty the search and show every category.
+ * The button that was pressed disappears, so focus moves to the search box.
+ */
+function handleClearFilters() {
+  filters.search = '';
+  filters.category = '';
+  searchInput.value = '';
+  render();
+  searchInput.focus();
+}
+
+/**
+ * The "/" shortcut jumps to the search box, as on many sites. It's ignored
+ * while typing in a field, or with Ctrl/Cmd/Alt held, so "/" can still be typed.
+ */
+function handleShortcut(event) {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  const active = document.activeElement;
+  const isTyping = active && (active.matches('input, textarea, select') || active.isContentEditable);
+  if (isTyping) {
+    return;
+  }
+  event.preventDefault(); // don't type the "/" into the search box
+  searchInput.focus();
+}
+
 /** Updates the results on every keystroke in the search box. */
 function handleSearch() {
   filters.search = searchInput.value;
@@ -586,7 +724,7 @@ function handleEmptyAddClick() {
 
 function init() {
   // The <head> script already set the theme; this syncs the toggle's
-  // pressed state with it (no fade on page load)
+  // label with it (no fade on page load)
   applyTheme(getCurrentTheme());
   themeToggle.addEventListener('click', handleThemeToggle);
   systemDarkQuery.addEventListener('change', handleSystemThemeChange);
@@ -602,6 +740,9 @@ function init() {
   emptyAddButton.addEventListener('click', handleEmptyAddClick);
   searchInput.addEventListener('input', handleSearch);
   categoryFilter.addEventListener('change', handleFilterChange);
+  clearFiltersButton.addEventListener('click', handleClearFilters);
+  noResultsClear.addEventListener('click', handleClearFilters);
+  document.addEventListener('keydown', handleShortcut);
   window.addEventListener('storage', handleStorageChange);
 
   render();
