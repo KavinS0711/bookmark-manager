@@ -91,7 +91,9 @@
   --color-header-start: #1e3a8a;
   --color-header-end: #1e40af;
 
-  --color-danger: #fb8a8a;
+  /* Bright red so small error text stands out: 7.7:1 on the cards (above
+     the stricter 7:1 AAA level), while staying clearly red, not pink */
+  --color-danger: #fca5a5;
   --color-danger-soft: #3b1f2a;
 
   /* Shadows barely show on a dark page, so they're stronger here and the
