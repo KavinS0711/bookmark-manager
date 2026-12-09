@@ -16,6 +16,18 @@
 // The localStorage key the bookmark list is saved under
 const STORAGE_KEY = 'bookmarks';
 
+// The localStorage key for the chosen theme: 'light' or 'dark'. When it's
+// missing, the app follows the system setting. The inline script in
+// index.html's <head> reads the same key, so keep the two in step.
+const THEME_KEY = 'theme';
+
+// How long the theme fade lasts. Must match the 0.3s in style.css's
+// .theme-transition rule.
+const THEME_FADE_MS = 300;
+
+// Reports the system's light/dark setting, and fires when it changes
+const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
 // Look up every element once, at start-up, instead of on every render
 const form = document.getElementById('bookmark-form');
 const titleInput = document.getElementById('title-input');
@@ -30,6 +42,7 @@ const emptyState = document.getElementById('empty-state');
 const emptyAddButton = document.getElementById('empty-add-button');
 const noResults = document.getElementById('no-results');
 const resultCount = document.getElementById('result-count');
+const themeToggle = document.getElementById('theme-toggle');
 
 /* --------------------------------------------------------------------------
    State
@@ -86,6 +99,81 @@ function saveBookmarks() {
     console.error('Could not save bookmarks.', error);
     showFormError('Your bookmarks could not be saved. Browser storage may be full or turned off.');
     return false;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Theme
+   The page's theme is the data-theme attribute on <html>: 'light' or 'dark'.
+   The inline script in index.html sets it before the page is drawn; the
+   functions here keep it, the toggle button and the saved choice in step.
+   -------------------------------------------------------------------------- */
+
+/**
+ * Returns the theme the user chose, or null if they haven't chosen one
+ * (or the saved value is damaged, or storage is turned off).
+ */
+function getSavedTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The theme to show: the user's choice if there is one, otherwise the system's. */
+function getPreferredTheme() {
+  return getSavedTheme() || (systemDarkQuery.matches ? 'dark' : 'light');
+}
+
+/** The theme currently on the page. */
+function getCurrentTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+// Timer that removes the fade class; kept so a quick second switch restarts it
+let themeFadeTimer;
+
+/**
+ * Puts a theme on the page and updates the toggle to match.
+ * With fade: true, colors fade over THEME_FADE_MS instead of jumping. The
+ * fade class is only on <html> during the switch, so page load and normal
+ * hover effects are never slowed down by it.
+ */
+function applyTheme(theme, { fade = false } = {}) {
+  const root = document.documentElement;
+
+  if (fade && theme !== getCurrentTheme()) {
+    root.classList.add('theme-transition');
+    clearTimeout(themeFadeTimer);
+    themeFadeTimer = setTimeout(() => root.classList.remove('theme-transition'), THEME_FADE_MS);
+  }
+
+  root.dataset.theme = theme;
+  // "pressed" = dark mode is on
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+}
+
+/** The toggle button: switch theme and remember the choice. */
+function handleThemeToggle() {
+  const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch (error) {
+    // Still switch for this visit; it just won't be remembered next time
+    console.warn('Could not save the theme choice.', error);
+  }
+  applyTheme(next, { fade: true });
+}
+
+/**
+ * The system switched between light and dark (for example at sunset).
+ * Follow it only if the user hasn't picked a theme themselves.
+ */
+function handleSystemThemeChange() {
+  if (!getSavedTheme()) {
+    applyTheme(getPreferredTheme(), { fade: true });
   }
 }
 
@@ -474,12 +562,16 @@ function handleFilterChange() {
 /**
  * Fires when ANOTHER tab changes localStorage (never for this tab's own saves).
  * Reloading the list keeps every open tab in step, so a save in one tab can't
- * overwrite bookmarks added in another. key is null when storage was cleared.
+ * overwrite bookmarks added in another; a theme switch in one tab switches
+ * them all. key is null when storage was cleared.
  */
 function handleStorageChange(event) {
   if (event.key === STORAGE_KEY || event.key === null) {
     bookmarks = loadBookmarks();
     render();
+  }
+  if (event.key === THEME_KEY || event.key === null) {
+    applyTheme(getPreferredTheme(), { fade: true });
   }
 }
 
@@ -493,6 +585,12 @@ function handleEmptyAddClick() {
    -------------------------------------------------------------------------- */
 
 function init() {
+  // The <head> script already set the theme; this syncs the toggle's
+  // pressed state with it (no fade on page load)
+  applyTheme(getCurrentTheme());
+  themeToggle.addEventListener('click', handleThemeToggle);
+  systemDarkQuery.addEventListener('change', handleSystemThemeChange);
+
   bookmarks = loadBookmarks();
 
   form.addEventListener('submit', handleAddBookmark);

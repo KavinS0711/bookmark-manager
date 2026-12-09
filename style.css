@@ -1,8 +1,43 @@
 /* ==========================================================================
    Theme
    All colors, sizes and shadows live here so the look can be changed in one place.
+
+   There are two color sets: light (below, the default) and dark (the
+   [data-theme="dark"] block after it). The small script in index.html's
+   <head> sets data-theme on <html> before the page is drawn, and app.js
+   changes it when the theme toggle is pressed. Components only ever use
+   these variables, so they switch theme without any rules of their own.
+   Every text color pair is checked for at least 4.5:1 contrast (3:1 for
+   field borders and the focus outline) in both themes.
    ========================================================================== */
+
+/* Registering the color variables as real colors lets the browser animate
+   them, so a theme switch fades smoothly, gradients included (see
+   .theme-transition near the end). Browsers without @property just switch
+   instantly. */
+@property --color-bg { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-surface { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-text { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-border { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-input-border { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-accent { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-accent-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-accent-border { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-accent-ring { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-button { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-button-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-start { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-header-end { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-danger { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-danger-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+/* --- Light theme (default) --- */
 :root {
+  /* Tells the browser to draw its own parts (scrollbars, the dropdown
+     arrow, the search box's clear button) to match */
+  color-scheme: light;
+
   --color-bg: #f4f6fb;
   --color-surface: #ffffff;
   --color-text: #1e293b;
@@ -10,20 +45,67 @@
   --color-border: #e2e8f0;        /* decorative borders (cards, panels) */
   --color-input-border: #808b9c;  /* 3.4:1 on white, so field edges are visible */
 
-  --color-accent: #2563eb;        /* main blue */
-  --color-accent-hover: #1d4ed8;  /* darker blue for hover */
-  --color-accent-soft: #eff6ff;   /* pale blue for tags and backgrounds */
+  /* Blue used as TEXT: links, tags, the focus outline */
+  --color-accent: #2563eb;
+  --color-accent-soft: #eff6ff;   /* pale blue behind tags and the empty state */
+  --color-accent-border: #bfdbfe; /* the empty state's dashed outline */
+  --color-accent-ring: rgba(37, 99, 235, 0.08); /* halo around the empty-state icon */
 
-  --color-danger: #dc2626;
+  /* Blue used BEHIND white text: the Add buttons. Kept separate from
+     --color-accent because dark mode needs a lighter blue for text but a
+     darker one behind white text. */
+  --color-button: #2563eb;
+  --color-button-hover: #1d4ed8;
+
+  /* The header's gradient, from top-left to bottom-right */
+  --color-header-start: #1d4ed8;
+  --color-header-end: #2563eb;
+
+  --color-danger: #b91c1c;        /* darker than before: 4.5:1+ on its pale background too */
   --color-danger-soft: #fef2f2;
-
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
 
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+/* --- Dark theme --- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #0f172a;
+  --color-surface: #1e293b;
+  --color-text: #e2e8f0;
+  --color-muted: #a5b4c8;
+  --color-border: #334155;
+  --color-input-border: #718096;
+
+  --color-accent: #7cb4fb;        /* lighter blue so links read on dark cards */
+  --color-accent-soft: #1c3456;
+  --color-accent-border: #2c4a7a;
+  --color-accent-ring: rgba(124, 180, 251, 0.12);
+
+  --color-button: #2563eb;
+  --color-button-hover: #1d4ed8;
+
+  --color-header-start: #1e3a8a;
+  --color-header-end: #1e40af;
+
+  --color-danger: #fb8a8a;
+  --color-danger-soft: #3b1f2a;
+
+  /* Shadows barely show on a dark page, so they're stronger here and the
+     cards' borders do most of the work of separating them */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* --- Sizes and fonts (the same in both themes) --- */
+:root {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -88,12 +170,50 @@ h3 {
    Header
    ========================================================================== */
 .site-header {
+  position: relative; /* anchors the theme toggle in the corner */
   padding: var(--space-8) var(--space-4) var(--space-6);
   text-align: center;
   color: #fff;
-  /* Darker blues than before so the white text keeps at least 4.5:1 contrast
-     across the whole gradient */
-  background: linear-gradient(135deg, var(--color-accent-hover), var(--color-accent));
+  /* White text keeps at least 4.5:1 contrast across the whole gradient */
+  background: linear-gradient(135deg, var(--color-header-start), var(--color-header-end));
+}
+
+/* The page's usual blue focus outline would vanish on the blue header */
+.site-header :focus-visible {
+  outline-color: #fff;
+}
+
+/* Round sun/moon button in the header's top-right corner */
+.theme-toggle {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;  /* 44px: a comfortable touch target */
+  height: 2.75rem;
+  padding: 0;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Show the moon in light mode (press for dark) and the sun in dark mode
+   (press for light) */
+.theme-toggle .icon-sun,
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+  display: block;
 }
 
 .site-header h1 {
@@ -215,12 +335,12 @@ input[aria-invalid="true"] {
 
 .btn-primary {
   color: #fff;
-  background: var(--color-accent);
+  background: var(--color-button);
   box-shadow: var(--shadow-sm);
 }
 
 .btn-primary:hover {
-  background: var(--color-accent-hover);
+  background: var(--color-button-hover);
 }
 
 .btn-delete {
@@ -331,9 +451,9 @@ input[aria-invalid="true"] {
   gap: var(--space-3);
   padding: 3rem var(--space-6);
   text-align: center;
-  /* White fading into pale blue, with a soft blue dashed outline */
+  /* Card color fading into pale blue, with a soft blue dashed outline */
   background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-accent-soft) 100%);
-  border: 2px dashed #bfdbfe;
+  border: 2px dashed var(--color-accent-border);
   border-radius: var(--radius-lg);
 }
 
@@ -347,7 +467,7 @@ input[aria-invalid="true"] {
   color: var(--color-accent);
   background: var(--color-surface);
   border-radius: 50%;
-  box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.08), var(--shadow-md);
+  box-shadow: 0 0 0 8px var(--color-accent-ring), var(--shadow-md);
   animation: float 3s ease-in-out infinite;
 }
 
@@ -400,7 +520,35 @@ input[aria-invalid="true"] {
   }
 }
 
-/* Respect users who ask their system to reduce motion */
+/* ==========================================================================
+   Theme switch fade
+   app.js adds this class to <html> for a moment while the theme changes, so
+   colors fade only when the user switches, never on page load. It animates
+   the color variables themselves; every element using them follows along,
+   and elements keep their own hover/press transitions untouched.
+   The duration (300ms) must match THEME_FADE_MS in app.js.
+   ========================================================================== */
+:root.theme-transition {
+  transition:
+    --color-bg 0.3s ease, --color-surface 0.3s ease, --color-text 0.3s ease,
+    --color-muted 0.3s ease, --color-border 0.3s ease, --color-input-border 0.3s ease,
+    --color-accent 0.3s ease, --color-accent-soft 0.3s ease,
+    --color-accent-border 0.3s ease, --color-accent-ring 0.3s ease,
+    --color-button 0.3s ease, --color-button-hover 0.3s ease,
+    --color-header-start 0.3s ease, --color-header-end 0.3s ease,
+    --color-danger 0.3s ease, --color-danger-soft 0.3s ease;
+}
+
+/* Shadows aren't single colors, so they fade on the elements that use them */
+:root.theme-transition .panel,
+:root.theme-transition .bookmark-card,
+:root.theme-transition .btn-primary,
+:root.theme-transition .empty-icon {
+  transition: box-shadow 0.3s ease;
+}
+
+/* Respect users who ask their system to reduce motion (this also turns off
+   the theme fade above, so the theme switches instantly) */
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
