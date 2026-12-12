@@ -2,7 +2,7 @@
 
 Save, organise and find your links. Everything stays in your browser.
 
-![Bookmark manager with a few saved links](screenshot.png)
+![Bookmark manager with a few saved links](docs/screenshot.png)
 
 ## Features
 
