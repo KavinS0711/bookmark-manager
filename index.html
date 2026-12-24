@@ -141,30 +141,28 @@
 
       <!-- novalidate: app.js does the validation so it can show its own messages -->
       <form id="bookmark-form" class="add-form" novalidate>
-        <!-- Each field's label is hidden on screen (the placeholder shows what
-             to type) but still read by screen readers. Each field has its own
-             error line: aria-describedby reads it when the field is focused,
+        <!-- Each field has its own error line: aria-describedby reads it when the field is focused,
              and aria-live="polite" reads it out as soon as it appears. -->
         <div class="field">
-          <label for="title-input" class="visually-hidden">Title</label>
+          <label for="title-input">Title</label>
           <input id="title-input" name="title" type="text" maxlength="200" required autocomplete="off"
-                 placeholder="Title (e.g. MDN Web Docs)" aria-describedby="title-error">
+                 placeholder="MDN Web Docs…" aria-describedby="title-error">
           <p id="title-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
-          <label for="url-input" class="visually-hidden">URL</label>
+          <label for="url-input">URL</label>
           <!-- type="text" + inputmode="url": phones show the URL keyboard, but the
                browser doesn't reject "example.com" before app.js can add https:// -->
           <input id="url-input" name="url" type="text" inputmode="url" required
                  autocomplete="off" autocapitalize="none" spellcheck="false"
-                 placeholder="URL (e.g. example.com)" aria-describedby="url-error">
+                 placeholder="example.com…" aria-describedby="url-error">
           <p id="url-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
-          <label for="category-input" class="visually-hidden">Category</label>
+          <label for="category-input">Category</label>
           <!-- list="category-list": suggest categories already in use, but allow new ones -->
           <input id="category-input" name="category" type="text" maxlength="50" required autocomplete="off"
-                 list="category-list" placeholder="Category (e.g. Design)" aria-describedby="category-error">
+                 list="category-list" placeholder="Design…" aria-describedby="category-error">
           <datalist id="category-list"></datalist>
           <p id="category-error" class="field-error" aria-live="polite"></p>
         </div>
@@ -219,6 +217,8 @@
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
           <option value="title">A to Z</option>
+          <!-- Chosen automatically as soon as a card or book is dragged -->
+          <option value="custom">Custom order</option>
         </select>
       </div>
 
@@ -332,6 +332,18 @@
       </form>
     </div>
   </dialog>
+
+  <!-- Opened by the grip on a card: moves a bookmark without dragging, for
+       anyone who finds dragging hard. popover="auto" closes it on Escape or a
+       click elsewhere. -->
+  <div id="move-menu" class="move-menu" popover="auto" role="group" aria-label="Move bookmark">
+    <button type="button" data-move="start">Move to start</button>
+    <button type="button" data-move="earlier">Move earlier</button>
+    <button type="button" data-move="later">Move later</button>
+    <button type="button" data-move="end">Move to end</button>
+  </div>
+  <!-- Read out with every grip, through aria-describedby -->
+  <p id="grip-hint" hidden>Use the arrow keys to move, or press Enter for more choices.</p>
 
   <!-- Short messages at the bottom of the screen, such as "Deleted … Undo" -->
   <aside id="toast" class="toast" aria-label="Notification" hidden>

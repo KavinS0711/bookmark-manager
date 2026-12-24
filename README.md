@@ -12,6 +12,7 @@ Save, organise and find your links on a living bookshelf. Every bookmark becomes
 - Undo a delete with the button or `Ctrl+Z` while its message is showing
 - Search by title, URL or category (press `/` to jump to search) and filter by category
 - Sort by newest, oldest or A to Z
+- Drag cards or books into your own custom order, or move them with the arrow keys or the grip's menu
 - Get a warning when a page is already saved, with the choice to add it anyway
 - Export everything to a JSON file, and import it back without creating copies
 - Clear error messages when something in the form needs fixing

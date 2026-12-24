@@ -6,6 +6,9 @@
    A bookmark looks like this:
      { id: "lq3k9x2a7f", title: "MDN", url: "https://developer.mozilla.org/",
        category: "Learning", createdAt: 1765224000000 }
+
+   The order of the saved list is the user's custom order. The other sort
+   orders are worked out from createdAt and title, and never change the list.
    ========================================================================== */
 
 'use strict';
@@ -35,6 +38,9 @@ const SORT_KEY = 'sort';
 // The localStorage key for each category's color number, so a category keeps
 // its color however the bookmarks around it change
 const HUES_KEY = 'categoryHues';
+
+// The localStorage key that is set once the user has arranged a custom order
+const CUSTOM_KEY = 'hasCustomOrder';
 
 // Reports whether the user asked their system for less movement
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -77,6 +83,7 @@ const toast = document.getElementById('toast');
 const toastText = document.getElementById('toast-text');
 const toastAction = document.getElementById('toast-action');
 const toastClose = document.getElementById('toast-close');
+const moveMenu = document.getElementById('move-menu');
 const announcer = document.getElementById('announcer');
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const noResults = document.getElementById('no-results');
@@ -430,6 +437,7 @@ const SORTS = {
   newest: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
   oldest: (a, b) => (a.createdAt || 0) - (b.createdAt || 0),
   title: (a, b) => titleCollator.compare(a.title, b.title),
+  custom: () => 0, // "all equal" keeps the order of the saved list
 };
 
 /** The sort order chosen on an earlier visit, or newest first. */
@@ -494,6 +502,8 @@ function createIcon(paths, size) {
 // A trash can for the Delete buttons (the lid first, so it can open), and a
 // pencil for the Edit buttons
 const TRASH_ICON = ['M4 7h16M9 7V4h6v3', 'M10 11v6M14 11v6M6 7l1 13h10l1-13'];
+// Six dots: the usual sign for "drag me". Each dot is a line with no length.
+const GRIP_ICON = ['M9 5h0M15 5h0M9 12h0M15 12h0M9 19h0M15 19h0'];
 const PENCIL_ICON = ['M4 20l1-4L16 5l3 3L8 19z'];
 
 /** A whole number worked out from some text; the same text always gives the same number. */
@@ -712,6 +722,7 @@ function createBookmarkCard(bookmark) {
 
   const url = document.createElement('p');
   url.className = 'card-url';
+  url.translate = false; // browser translation would garble the address
   url.textContent = formatDisplayUrl(bookmark.url);
 
   meta.append(title, url);
@@ -729,6 +740,19 @@ function createBookmarkCard(bookmark) {
   chip.dataset.category = bookmark.category;
   chip.textContent = bookmark.category;
   chip.setAttribute('aria-label', `Filter by category: ${bookmark.category}`);
+
+  // The grip: drag it, use the arrow keys on it, or press it to open the move
+  // menu. With a mouse the whole card can be dragged; by touch only the grip
+  // can, so that swiping a card still scrolls the page.
+  const gripButton = document.createElement('button');
+  gripButton.type = 'button';
+  gripButton.className = 'btn-icon btn-grip';
+  gripButton.dataset.id = bookmark.id;
+  gripButton.setAttribute('aria-label', `Move bookmark ${bookmark.title}`);
+  gripButton.setAttribute('aria-describedby', 'grip-hint');
+  gripButton.title = 'Drag to reorder';
+  gripButton.popoverTargetElement = moveMenu; // the browser opens and closes it
+  gripButton.append(createIcon(GRIP_ICON, 16));
 
   // data-id tells the shared click handler which bookmark to edit or delete
   const editButton = document.createElement('button');
@@ -749,7 +773,7 @@ function createBookmarkCard(bookmark) {
 
   const actions = document.createElement('div');
   actions.className = 'card-actions';
-  actions.append(editButton, deleteButton);
+  actions.append(gripButton, editButton, deleteButton);
 
   footer.append(chip, actions);
   card.append(top, footer);
@@ -793,6 +817,9 @@ function pruneCaches() {
   }
 }
 
+// From this many cards on, the ones off screen are skipped when drawing
+const LONG_LIST = 60;
+
 // False until the first render, so cards don't animate when the page opens
 let hasRendered = false;
 
@@ -814,6 +841,7 @@ const CARD_MOTION = {
  */
 function renderBookmarks(visible, hues) {
   const items = visible.map((bookmark) => getCard(bookmark, hues));
+  bookmarkList.classList.toggle('is-long', items.length > LONG_LIST);
   if (hasRendered) {
     replaceItems(bookmarkList, items, CARD_MOTION);
   } else {
@@ -895,9 +923,8 @@ function perkCat() {
 }
 
 /**
- * Puts the newest bookmarks that fit on the shelf, in the chosen sort order:
- * A to Z reads left to right, and otherwise the first in the list stands
- * nearest the cat. Books hidden by the search or filter stay in the row but sink behind the panel.
+ * Puts the newest bookmarks that fit on the shelf, from left to right in the
+ * same order as the cards. Books hidden by the search or filter stay in the row but sink behind the panel.
  */
 function renderShelf(visible, hues) {
   const visibleIds = new Set(visible.map((bookmark) => bookmark.id));
@@ -922,8 +949,12 @@ function renderShelf(visible, hues) {
     shown.push(bookmark);
   }
 
-  const leftToRight = { newest: SORTS.oldest, oldest: SORTS.newest, title: SORTS.title }[sortOrder];
-  const books = shown.sort(leftToRight).map((bookmark) => bookCache.get(bookmark.id));
+  // Sorted from the full list, because custom order is the order of that list
+  const shownIds = new Set(shown.map((bookmark) => bookmark.id));
+  const books = [...bookmarks]
+    .sort(SORTS[sortOrder])
+    .filter((bookmark) => shownIds.has(bookmark.id))
+    .map((bookmark) => bookCache.get(bookmark.id));
   replaceItems(shelfBooks, books, BOOK_MOTION);
 }
 
@@ -969,6 +1000,44 @@ function render() {
   renderBookmarks(visible, hues);
   renderShelf(visible, hues);
   renderCount(visible.length);
+  writeFiltersToUrl();
+}
+
+/* --- Search and category in the address ---
+   Kept after the "#", for example "#q=docs&category=Learning", so reloading or
+   bookmarking the page keeps the view. The part after "#" also works when the
+   page is opened straight from disk. */
+
+function writeFiltersToUrl() {
+  const params = new URLSearchParams();
+  if (filters.search.trim()) params.set('q', filters.search.trim());
+  if (filters.category) params.set('category', filters.category);
+  const hash = params.size ? `#${params}` : '';
+  if (hash === location.hash) {
+    return;
+  }
+  try {
+    // replaceState: typing in the search box shouldn't fill up the Back button
+    history.replaceState(null, '', hash || location.pathname + location.search);
+  } catch {
+    // Some browsers limit how often this may be called; the next change catches up
+  }
+}
+
+function readFiltersFromUrl() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  filters.search = params.get('q') || '';
+  filters.category = params.get('category') || '';
+  searchInput.value = filters.search;
+}
+
+/** The address was edited, or a link with other filters was opened in this tab. */
+function handleHashChange() {
+  if (location.hash === '#main') {
+    return; // the skip link, not a filter
+  }
+  readFiltersFromUrl();
+  render();
 }
 
 /* --------------------------------------------------------------------------
@@ -1026,6 +1095,9 @@ const editValidators = createValidators(editTitle, editUrl, editCategory);
 // so the form doesn't greet a new user with a wall of red.
 const touchedFields = new Set();
 
+// Fields the user has typed in since the form was last reset
+const editedFields = new Set();
+
 /** Shows or clears one field's inline error. Returns true if the field is valid. */
 function showFieldError(validator) {
   const message = validator.validate(validator.input.value);
@@ -1057,6 +1129,7 @@ function validateForm(formValidators) {
 function resetValidation(formValidators) {
   formValidators.forEach((v) => {
     touchedFields.delete(v.input);
+    editedFields.delete(v.input);
     v.error.textContent = '';
     v.input.removeAttribute('aria-invalid');
   });
@@ -1099,10 +1172,12 @@ function handleAddBookmark(event, { allowDuplicate = false } = {}) {
     return;
   }
 
-  bookmarks.push({ id: generateId(), title, url, category, createdAt: Date.now() });
+  // At the front, so in custom order a new bookmark is easy to spot
+  const previous = bookmarks;
+  bookmarks = [{ id: generateId(), title, url, category, createdAt: Date.now() }, ...previous];
 
   if (!saveBookmarks()) {
-    bookmarks.pop(); // undo, so the page never shows a bookmark that wasn't saved
+    bookmarks = previous; // undo, so the page never shows a bookmark that wasn't saved
     showFormError(SAVE_ERROR);
     return;
   }
@@ -1416,6 +1491,18 @@ function updateEditPreview() {
   editPreviewTitle.textContent = edited.title;
 }
 
+/**
+ * Asks before the page is closed or reloaded with something typed but not
+ * saved. The browser shows its own wording.
+ */
+function handleBeforeUnload(event) {
+  const editing = editDialog.open && editValidators.some((v) => editedFields.has(v.input));
+  const adding = validators.some((v) => editedFields.has(v.input) && v.input.value.trim());
+  if (editing || adding) {
+    event.preventDefault();
+  }
+}
+
 /** Checks and saves the edit, then the book hops on the shelf. */
 function handleEditSubmit(event) {
   event.preventDefault();
@@ -1465,13 +1552,21 @@ function handleEditSubmit(event) {
 
 /** As the user types: update the error if the field was already left once. */
 function handleFieldInput(validator) {
+  editedFields.add(validator.input);
   if (touchedFields.has(validator.input)) {
     showFieldError(validator);
   }
 }
 
-/** When the user leaves a field: mark it touched and show its error, if any. */
+/**
+ * When the user leaves a field: mark it touched and show its error, if any.
+ * Just passing through an empty field isn't a mistake, and an error popping up
+ * would shift the page under a card that is being picked up.
+ */
 function handleFieldBlur(validator) {
+  if (!validator.input.value && !editedFields.has(validator.input)) {
+    return;
+  }
   touchedFields.add(validator.input);
   showFieldError(validator);
 }
@@ -1484,6 +1579,12 @@ function handleListClick(event) {
   const chip = event.target.closest('.chip');
   if (chip) {
     handleChipClick(chip);
+    return;
+  }
+
+  const grip = event.target.closest('.btn-grip');
+  if (grip) {
+    menuGrip = grip; // the browser opens the menu itself, right after this
     return;
   }
 
@@ -1689,15 +1790,486 @@ function handleShortcut(event) {
   }
 }
 
-/** Puts the list and the shelf in a new order, and remembers the choice. */
-function handleSortChange() {
-  sortOrder = sortSelect.value;
+/** Switches to a sort order, shows it in the menu, and remembers it. */
+function setSortOrder(order) {
+  sortOrder = order;
+  sortSelect.value = order;
   try {
-    localStorage.setItem(SORT_KEY, sortOrder);
+    localStorage.setItem(SORT_KEY, order);
   } catch (error) {
     console.warn('Could not save the sort order.', error);
   }
+}
+
+/** The Sort menu: puts the list and the shelf in a new order. */
+function handleSortChange() {
+  // The first time "Custom order" is chosen there is nothing arranged yet,
+  // so start from the order on the screen
+  if (sortSelect.value === 'custom' && !hasCustomOrder()) {
+    const previous = bookmarks;
+    bookmarks = [...bookmarks].sort(SORTS[sortOrder]);
+    if (saveBookmarks()) {
+      setHasCustomOrder(true);
+    } else {
+      bookmarks = previous;
+    }
+  }
+  setSortOrder(sortSelect.value);
   render();
+}
+
+/* --------------------------------------------------------------------------
+   Custom order
+   Cards and books can be dragged into place. Every way of moving a bookmark
+   (dragging, arrow keys, the move menu) ends in moveBookmark().
+   -------------------------------------------------------------------------- */
+
+function hasCustomOrder() {
+  try {
+    return localStorage.getItem(CUSTOM_KEY) === 'yes';
+  } catch {
+    return false;
+  }
+}
+
+function setHasCustomOrder(value) {
+  try {
+    if (value) {
+      localStorage.setItem(CUSTOM_KEY, 'yes');
+    } else {
+      localStorage.removeItem(CUSTOM_KEY);
+    }
+  } catch (error) {
+    console.warn('Could not save the custom order setting.', error);
+  }
+}
+
+/**
+ * Moves a bookmark to just after one bookmark or, if there is none, to just
+ * before another, and switches to custom order. Naming the neighbors instead
+ * of a position keeps this right while a search hides part of the list.
+ * Returns true if it was saved.
+ */
+function moveBookmark(id, afterId, beforeId) {
+  const moved = bookmarks.find((bookmark) => bookmark.id === id);
+  if (!moved) {
+    return false; // deleted in another tab in the meantime
+  }
+  const previous = bookmarks;
+  const previousSort = sortOrder;
+  const hadCustomOrder = hasCustomOrder();
+
+  // Start from the order on the screen, so only this bookmark changes place
+  const order = [...bookmarks].sort(SORTS[sortOrder]).filter((bookmark) => bookmark !== moved);
+  const indexOf = (wanted) => order.findIndex((bookmark) => bookmark.id === wanted);
+  const position = afterId ? indexOf(afterId) + 1 : Math.max(indexOf(beforeId), 0);
+  order.splice(position, 0, moved);
+
+  bookmarks = order;
+  if (!saveBookmarks()) {
+    bookmarks = previous;
+    showToast(SAVE_ERROR);
+    return false;
+  }
+  setHasCustomOrder(true);
+  setSortOrder('custom');
+  render();
+
+  if (previousSort !== 'custom') {
+    pulseSortMenu();
+    showToast('Switched to custom order.', {
+      action: 'Undo',
+      onAction: () => undoCustomOrder(previous.map((item) => item.id), previousSort, hadCustomOrder),
+    });
+  }
+  return true;
+}
+
+/**
+ * Goes back to the sort order, and any earlier custom order, from before a
+ * move. Works from IDs, so bookmarks added or edited since then are kept.
+ */
+function undoCustomOrder(previousIds, previousSort, hadCustomOrder) {
+  const positions = new Map(previousIds.map((id, index) => [id, index]));
+  const positionOf = (bookmark) => positions.get(bookmark.id) ?? -1; // new ones stay in front
+  const current = bookmarks;
+  bookmarks = [...bookmarks].sort((a, b) => positionOf(a) - positionOf(b));
+  if (!saveBookmarks()) {
+    bookmarks = current;
+    showToast(SAVE_ERROR);
+    return;
+  }
+  setHasCustomOrder(hadCustomOrder);
+  setSortOrder(previousSort);
+  hideToast();
+  render();
+  sortSelect.focus();
+  announce(`Back to ${sortSelect.selectedOptions[0].text}.`);
+}
+
+/** Draws the eye to the Sort menu when it switches by itself. */
+function pulseSortMenu() {
+  if (!reducedMotionQuery.matches) {
+    sortSelect.animate(
+      {
+        boxShadow: ['0 0 0 0 var(--color-primary)', '0 0 0 4px var(--color-primary)', '0 0 0 0 var(--color-primary)'],
+      },
+      { duration: 900, easing: 'ease-in-out' }
+    );
+  }
+}
+
+/** Moves a bookmark one step or all the way: 'start', 'earlier', 'later' or 'end'. */
+function moveBookmarkBy(id, step) {
+  const ids = getVisibleBookmarks().map((bookmark) => bookmark.id);
+  const from = ids.indexOf(id);
+  if (from === -1) {
+    return;
+  }
+  const last = ids.length - 1;
+  const to = { start: 0, earlier: Math.max(from - 1, 0), later: Math.min(from + 1, last), end: last }[step];
+  if (to === from) {
+    announce(from === 0 ? 'Already first.' : 'Already last.');
+    return;
+  }
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  if (moveBookmark(id, ids[to - 1], ids[to + 1])) {
+    hopBook(id);
+    announcePosition(id);
+  }
+}
+
+function announcePosition(id) {
+  const visible = getVisibleBookmarks();
+  const index = visible.findIndex((bookmark) => bookmark.id === id);
+  if (index !== -1) {
+    announce(`${visible[index].title} moved to ${index + 1} of ${visible.length}. Custom order.`);
+  }
+}
+
+/** Arrow keys, Home and End on a card's grip move its bookmark. */
+function handleGripKey(event) {
+  const grip = event.target.closest('.btn-grip');
+  const step = {
+    ArrowLeft: 'earlier',
+    ArrowUp: 'earlier',
+    ArrowRight: 'later',
+    ArrowDown: 'later',
+    Home: 'start',
+    End: 'end',
+  }[event.key];
+  if (!grip || !step || event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  event.preventDefault(); // don't scroll the page as well
+  moveBookmarkBy(grip.dataset.id, step);
+  // Rearranging the cards drops the focus, so put it back
+  grip.focus({ preventScroll: true });
+  grip.closest('li').scrollIntoView({ block: 'nearest' });
+}
+
+/* --- The move menu --- */
+
+let menuGrip = null; // the grip whose menu is open
+
+/** Places the menu below its grip, where the card will be once it stops moving. */
+function placeMoveMenu() {
+  const item = menuGrip.closest('li');
+  const list = bookmarkList.getBoundingClientRect();
+  const itemBox = item.getBoundingClientRect(); // includes any movement under way
+  const gripBox = menuGrip.getBoundingClientRect();
+  const itemLeft = list.left + item.offsetLeft - bookmarkList.offsetLeft;
+  const itemTop = list.top + item.offsetTop - bookmarkList.offsetTop;
+  const left = itemLeft + (gripBox.left - itemBox.left);
+  const bottom = itemTop + (gripBox.bottom - itemBox.top);
+  const furthest = document.documentElement.clientWidth - moveMenu.offsetWidth - 8;
+  moveMenu.style.left = `${Math.max(Math.min(left, furthest), 8) + window.scrollX}px`;
+  moveMenu.style.top = `${bottom + 6 + window.scrollY}px`;
+}
+
+function handleMoveMenuToggle(event) {
+  if (event.newState === 'open' && menuGrip) {
+    placeMoveMenu();
+    moveMenu.querySelector('button').focus({ preventScroll: true });
+  }
+}
+
+function handleMoveMenuClick(event) {
+  const button = event.target.closest('[data-move]');
+  if (!button || !menuGrip) {
+    return;
+  }
+  const { move } = button.dataset;
+  moveBookmarkBy(menuGrip.dataset.id, move);
+  if (move === 'start' || move === 'end' || !menuGrip.isConnected) {
+    moveMenu.hidePopover();
+    menuGrip.focus();
+  } else {
+    placeMoveMenu(); // stays open, to move several steps
+    menuGrip.closest('li').scrollIntoView({ block: 'nearest' });
+  }
+}
+
+/* --- Dragging ---
+   Uses pointer events, so mouse, touch and pen share one path. While dragging,
+   a copy (the ghost) follows the pointer, the real item stays in the list as
+   an empty slot, and the others make room by gliding aside. */
+
+const DRAG_THRESHOLD = 6; // pixels the pointer must travel before it's a drag, not a click
+const SCROLL_EDGE = 70;   // the page scrolls while dragging this close to its top or bottom
+
+let drag = null; // the drag under way, or null
+
+/** Pointer pressed on a card or book: get ready, but wait for it to move. */
+function handleDragPress(event) {
+  const list = event.currentTarget;
+  const item = event.target.closest(list === shelfBooks ? '.book' : 'li');
+  if (drag || !item || event.button !== 0 || !event.isPrimary || list.children.length < 2) {
+    return;
+  }
+  if (list === bookmarkList) {
+    const button = event.target.closest('button');
+    const onGrip = button && button.classList.contains('btn-grip');
+    if (!onGrip && (button || event.pointerType !== 'mouse')) {
+      return;
+    }
+  }
+  const box = item.getBoundingClientRect();
+  drag = {
+    list,
+    item,
+    id: list === shelfBooks ? item.dataset.id : item.querySelector('.btn-grip').dataset.id,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    x: event.clientX,
+    y: event.clientY,
+    // Where on the item it was grabbed, so it doesn't jump to the pointer
+    grabX: event.clientX - box.left,
+    grabY: event.clientY - box.top,
+    originalItems: [...list.children],
+    ghost: null, // made once it is really a drag
+    scrollFrame: 0,
+  };
+}
+
+/** The pointer has moved far enough: lift the item off the page. */
+function startDrag() {
+  const { list, item } = drag;
+  if (moveMenu.matches(':popover-open')) {
+    moveMenu.hidePopover();
+  }
+  window.getSelection().removeAllRanges(); // in case the press began selecting text
+
+  const ghost = item.cloneNode(true);
+  ghost.classList.remove('is-lifted');
+  ghost.classList.add('drag-ghost');
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.width = `${item.offsetWidth}px`;
+  ghost.style.height = `${item.offsetHeight}px`;
+  document.body.append(ghost);
+  drag.ghost = ghost;
+
+  item.classList.add('is-drag-slot');
+  document.documentElement.classList.add('is-dragging');
+  // Follow this pointer even outside the window
+  document.documentElement.setPointerCapture(drag.pointerId);
+
+  // The menu shows the switch at once; moveBookmark() saves it on release
+  if (sortOrder !== 'custom') {
+    sortSelect.value = 'custom';
+    pulseSortMenu();
+  }
+  if (list === bookmarkList) {
+    bookCache.forEach((book, id) => book.classList.toggle('is-lifted', id === drag.id));
+  }
+  drag.scrollFrame = requestAnimationFrame(scrollWhileDragging);
+}
+
+function handleDragMove(event) {
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return;
+  }
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  if (!drag.ghost) {
+    if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < DRAG_THRESHOLD) {
+      return;
+    }
+    startDrag();
+  }
+  updateDrag();
+}
+
+/** Moves the ghost to the pointer, and the empty slot to where it would land. */
+function updateDrag() {
+  const { list, item, ghost } = drag;
+  ghost.style.transform = `translate(${drag.x - drag.grabX}px, ${drag.y - drag.grabY}px)`;
+
+  const items = [...list.children];
+  const from = items.indexOf(item);
+  const to = list === shelfBooks ? findShelfIndex(items, from) : findGridIndex(items, from);
+  if (to !== from) {
+    items.splice(from, 1);
+    items.splice(to, 0, item);
+    replaceItems(list, items, list === shelfBooks ? SHELF_DRAG_MOTION : CARD_MOTION);
+  }
+}
+
+// The same as BOOK_MOTION without the hop, which is too much during a drag
+const SHELF_DRAG_MOTION = { ...BOOK_MOTION, lift: 0 };
+
+/**
+ * Which place in the card grid the pointer is over. Uses offsetLeft and
+ * offsetTop, which ignore the gliding animations, so the cards moving past
+ * the pointer can't confuse it.
+ */
+function findGridIndex(items, from) {
+  const box = bookmarkList.getBoundingClientRect();
+  const x = drag.x - box.left + bookmarkList.offsetLeft;
+  const y = drag.y - box.top + bookmarkList.offsetTop;
+  const over = items.findIndex(
+    (item) =>
+      x >= item.offsetLeft &&
+      x <= item.offsetLeft + item.offsetWidth &&
+      y >= item.offsetTop &&
+      y <= item.offsetTop + item.offsetHeight
+  );
+  if (over !== -1) {
+    return over;
+  }
+  // In the empty space after the last card: the end of the list
+  const last = items.at(-1);
+  const afterLast =
+    y > last.offsetTop + last.offsetHeight ||
+    (y > last.offsetTop && x > last.offsetLeft + last.offsetWidth);
+  return afterLast ? items.length - 1 : from;
+}
+
+/**
+ * Which place on the shelf the ghost is at: the number of other books whose
+ * middle is left of the ghost's middle. Books differ in width, so their
+ * middles are compared as if the dragged one weren't there; otherwise a wide
+ * and a narrow book would keep swapping back and forth.
+ */
+function findShelfIndex(items, from) {
+  const dragged = items[from];
+  const left = drag.x - drag.grabX - shelfBooks.getBoundingClientRect().left + shelfBooks.offsetLeft;
+  const middle = left + dragged.offsetWidth / 2;
+  return items.filter((item, index) => {
+    if (item === dragged) {
+      return false;
+    }
+    const shift = index > from ? dragged.offsetWidth + BOOK_GAP : 0;
+    return item.offsetLeft - shift + item.offsetWidth / 2 < middle;
+  }).length;
+}
+
+/** Scrolls the page while a card is held near the top or bottom edge. */
+function scrollWhileDragging() {
+  if (!drag || !drag.ghost) {
+    return;
+  }
+  if (drag.list === bookmarkList) {
+    const above = SCROLL_EDGE - drag.y;
+    const below = drag.y - (window.innerHeight - SCROLL_EDGE);
+    const distance = above > 0 ? -above : Math.max(below, 0);
+    if (distance) {
+      window.scrollBy(0, distance / 5); // faster the closer to the edge
+      updateDrag();
+    }
+  }
+  drag.scrollFrame = requestAnimationFrame(scrollWhileDragging);
+}
+
+/** Released: save the new place, and let the ghost settle into it. */
+function handleDragRelease(event) {
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return;
+  }
+  if (!drag.ghost) {
+    drag = null; // never moved, so it was just a click
+    return;
+  }
+  const { list, item, id, originalItems } = drag;
+  const items = [...list.children];
+  const index = items.indexOf(item);
+  const idOf = (element) =>
+    element && (element.dataset.id || element.querySelector('.btn-grip').dataset.id);
+
+  // The browser sends a click after the release. It must not open the link,
+  // the move menu, or jump to the book's card.
+  const swallowClick = (click) => {
+    click.preventDefault();
+    click.stopPropagation();
+  };
+  window.addEventListener('click', swallowClick, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', swallowClick, { capture: true }));
+
+  finishDrag();
+  const moved = originalItems[index] !== item;
+  if (moved && moveBookmark(id, idOf(items[index - 1]), idOf(items[index + 1]))) {
+    announcePosition(id);
+  } else {
+    sortSelect.value = sortOrder; // put down where it was, so nothing changes
+    render();
+  }
+}
+
+/** Escape, or the browser taking over the touch: put everything back. */
+function cancelDrag() {
+  if (!drag) {
+    return;
+  }
+  if (!drag.ghost) {
+    drag = null;
+    return;
+  }
+  const { list, originalItems } = drag;
+  replaceItems(list, originalItems, list === shelfBooks ? SHELF_DRAG_MOTION : CARD_MOTION);
+  finishDrag();
+  sortSelect.value = sortOrder;
+}
+
+/** Ends the drag: the ghost glides into the empty slot and becomes the item again. */
+function finishDrag() {
+  const { list, item, ghost, pointerId, scrollFrame, x, y, grabX, grabY } = drag;
+  drag = null;
+  cancelAnimationFrame(scrollFrame);
+  clearCardHighlight();
+  document.documentElement.classList.remove('is-dragging');
+  if (document.documentElement.hasPointerCapture(pointerId)) {
+    document.documentElement.releasePointerCapture(pointerId);
+  }
+
+  const land = () => {
+    ghost.remove();
+    if (drag?.item !== item) { // unless it was picked up again right away
+      item.classList.remove('is-drag-slot');
+    }
+  };
+  if (reducedMotionQuery.matches) {
+    land();
+    return;
+  }
+  const box = list.getBoundingClientRect();
+  const left = box.left + item.offsetLeft - list.offsetLeft;
+  const top = box.top + item.offsetTop - list.offsetTop;
+  ghost.classList.add('is-landing');
+  ghost
+    .animate(
+      { transform: [`translate(${x - grabX}px, ${y - grabY}px)`, `translate(${left}px, ${top}px)`] },
+      { duration: 260, easing: EASE_OUT, fill: 'forwards' }
+    )
+    .finished.finally(land);
+}
+
+function handleDragKey(event) {
+  if (event.key === 'Escape' && drag && drag.ghost) {
+    event.preventDefault();
+    cancelDrag();
+  }
 }
 
 /** Updates the results on every keystroke in the search box. */
@@ -1720,6 +2292,7 @@ function handleFilterChange() {
  */
 function handleStorageChange(event) {
   if (event.key === STORAGE_KEY || event.key === null) {
+    cancelDrag(); // the list under the pointer is about to change
     bookmarks = loadBookmarks();
     loadHues();
     if (duplicateId && !bookmarks.some((bookmark) => bookmark.id === duplicateId)) {
@@ -1758,6 +2331,9 @@ function init() {
 
   bookmarks = loadBookmarks();
   loadHues();
+  readFiltersFromUrl();
+  window.addEventListener('hashchange', handleHashChange);
+  window.addEventListener('beforeunload', handleBeforeUnload);
 
   sortOrder = getSavedSort();
   sortSelect.value = sortOrder;
@@ -1797,6 +2373,20 @@ function init() {
   bookmarkList.addEventListener('focusin', handleCardHighlight);
   bookmarkList.addEventListener('focusout', clearCardHighlight);
   shelfBooks.addEventListener('click', handleBookClick);
+
+  for (const list of [bookmarkList, shelfBooks]) {
+    list.addEventListener('pointerdown', handleDragPress);
+    // Turn off the browser's own dragging of links, which would interrupt ours
+    list.addEventListener('dragstart', (event) => event.preventDefault());
+  }
+  window.addEventListener('pointermove', handleDragMove);
+  window.addEventListener('pointerup', handleDragRelease);
+  window.addEventListener('pointercancel', cancelDrag);
+  window.addEventListener('blur', cancelDrag); // switched to another window mid-drag
+  window.addEventListener('keydown', handleDragKey);
+  bookmarkList.addEventListener('keydown', handleGripKey);
+  moveMenu.addEventListener('toggle', handleMoveMenuToggle);
+  moveMenu.addEventListener('click', handleMoveMenuClick);
   window.addEventListener('resize', render); // a wider shelf fits more books
   emptyAddButton.addEventListener('click', handleEmptyAddClick);
   searchInput.addEventListener('input', handleSearch);
