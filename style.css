@@ -181,6 +181,22 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Keeps a card that gets keyboard focus clear of the message at the bottom */
+  scroll-padding-bottom: 104px;
+  /* The buttons have their own pressed and hover looks, so phones don't need
+     to flash a gray box over them */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* With a mouse or trackpad, don't bounce past the page's ends. Touch keeps
+   the bounce, which includes pull-to-refresh. */
+@media (pointer: fine) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -208,8 +224,7 @@ p {
 a,
 button,
 input,
-select,
-.book {
+select {
   touch-action: manipulation;
 }
 
@@ -503,7 +518,8 @@ h3 {
 
 .book {
   flex-shrink: 0;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: pan-y; /* a sideways swipe drags the book, up and down scrolls */
 }
 
 .book-body {
@@ -533,12 +549,13 @@ h3 {
     var(--hue);
 }
 
-/* The newest book leans on the one before it */
-.book:last-child:not(:first-child) {
+/* The last book leans on the one before it. "shelf-books >" leaves out the
+   copies that app.js makes for dragging and for books being removed. */
+.shelf-books > .book:last-child:not(:first-child) {
   margin-left: 11px;
 }
 
-.book:last-child:not(:first-child) .book-body {
+.shelf-books > .book:last-child:not(:first-child) .book-body {
   rotate: -8deg;
 }
 
@@ -698,16 +715,13 @@ select {
   transition: border-color 0.15s, background-color 0.15s;
 }
 
-/* Full muted color (not faded): with the labels hidden, the placeholder is
-   the visible label, so it needs full 4.5:1 contrast */
+/* Full muted color (not faded), so examples keep 4.5:1 contrast */
 input::placeholder {
   color: var(--color-muted);
   opacity: 1;
 }
 
-/* The add form's fields are inset: a recessed fill that brightens while typing.
-   Slimmer side padding so the placeholders, which act as the visible labels,
-   fit in full when the three fields share one row. */
+/* The add form's fields are inset: a recessed fill that brightens while typing. */
 .add-form input {
   padding: 0 12px;
   background: var(--color-recessed);
@@ -951,9 +965,8 @@ input[aria-invalid="true"] {
 }
 
 .result-count {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   font-variant-numeric: tabular-nums; /* digits don't jiggle as the count changes */
   color: var(--color-muted);
@@ -973,6 +986,14 @@ input[aria-invalid="true"] {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* app.js adds this to long lists: cards that are off screen aren't drawn,
+   which keeps searching quick. The clip margin leaves room for shadows. */
+.bookmark-grid.is-long > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 131px; /* a card's height, so the scrollbar stays right */
+  overflow-clip-margin: 40px;
 }
 
 .bookmark-card {
@@ -1158,6 +1179,20 @@ li:focus-within > .bookmark-card .ribbon-body {
   background: var(--color-error-soft);
 }
 
+.btn-grip {
+  cursor: grab;
+  touch-action: none; /* a finger on the grip drags the card, not the page */
+}
+
+.btn-grip .icon {
+  stroke-width: 3.5; /* the dots */
+}
+
+.btn-grip:hover {
+  color: var(--color-on-primary-soft);
+  background: var(--color-primary-soft);
+}
+
 /* On hover the trash can's lid opens and the pencil starts to write */
 .icon-part {
   transform-box: fill-box;
@@ -1175,6 +1210,88 @@ li:focus-within > .bookmark-card .ribbon-body {
     width: 44px;
     height: 44px;
   }
+}
+
+/* ==========================================================================
+   Dragging into a custom order
+   ========================================================================== */
+
+/* The copy that follows the pointer, slightly tilted, like a picked-up card */
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.drag-ghost > * {
+  rotate: 2.5deg;
+  scale: 1.04;
+  transition: rotate 0.25s var(--ease-out), scale 0.25s var(--ease-out);
+}
+
+.drag-ghost > .bookmark-card {
+  box-shadow: 0 18px 40px -10px rgba(10, 12, 32, 0.45);
+}
+
+.drag-ghost.is-landing > * {
+  rotate: 0deg;
+  scale: 1;
+}
+
+/* The place it will land: an empty outline in the category's color */
+li.is-drag-slot {
+  background: color-mix(in srgb, var(--hue) 12%, transparent);
+  border-radius: var(--radius-lg);
+  outline: 2px dashed var(--hue);
+  outline-offset: -2px;
+}
+
+li.is-drag-slot .bookmark-card,
+.book.is-drag-slot .book-body {
+  opacity: 0;
+}
+
+.is-dragging,
+.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* The menu opened by a card's grip. Absolute, so it scrolls with its card. */
+.move-menu {
+  position: absolute;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px -8px rgba(10, 12, 32, 0.4);
+}
+
+.move-menu:popover-open {
+  display: grid;
+  animation: slide-in 0.2s var(--ease-out);
+}
+
+.move-menu button {
+  min-height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.move-menu button:hover {
+  background: var(--color-recessed);
 }
 
 /* ==========================================================================
@@ -1321,7 +1438,7 @@ li:focus-within > .bookmark-card .ribbon-body {
   line-height: 32px;
 }
 
-.page-right label {
+.field label {
   font-size: 13px;
   font-weight: 600;
 }
@@ -1590,10 +1707,6 @@ li:focus-within > .bookmark-card .ribbon-body {
   }
 }
 
-/* The add form's layout steps are set by its placeholders: each needs about
-   190px to show in full, and with the labels hidden they're the only
-   visible labels, so they must never be cut off. */
-
 /* Medium widths: the three fields share a row, the button sits below them */
 @media (min-width: 700px) {
   .add-form {
@@ -1614,6 +1727,7 @@ li:focus-within > .bookmark-card .ribbon-body {
 
   .add-form .btn-primary {
     grid-column: auto;
+    margin-top: 24px; /* the height of a label and its gap: lines up with the fields */
   }
 }
 
