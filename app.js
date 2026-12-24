@@ -25,6 +25,12 @@ const THEME_KEY = 'theme';
 // .theme-transition rule.
 const THEME_FADE_MS = 300;
 
+// The localStorage key that remembers the scenery was paused ('paused' or missing)
+const MOTION_KEY = 'motion';
+
+// Reports whether the user asked their system for less movement
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 // Reports the system's light/dark setting, and fires when it changes
 const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -46,6 +52,12 @@ const clearFiltersButton = document.getElementById('clear-filters');
 const resultCount = document.getElementById('result-count');
 const themeToggle = document.getElementById('theme-toggle');
 const themeLabel = document.getElementById('theme-label');
+const motionToggle = document.getElementById('motion-toggle');
+const sky = document.getElementById('sky');
+const shelfBooks = document.getElementById('shelf-books');
+const cat = document.getElementById('cat');
+const catHead = document.getElementById('cat-head');
+const catPupils = document.getElementById('cat-pupils');
 
 /* --------------------------------------------------------------------------
    State
@@ -183,6 +195,73 @@ function handleSystemThemeChange() {
   if (!getSavedTheme()) {
     applyTheme(getPreferredTheme(), { fade: true });
   }
+}
+
+/* --------------------------------------------------------------------------
+   Scenery
+   The looping background (clouds, stars, cat) is CSS animation. The functions
+   here pause it, and make the cat watch the pointer.
+   -------------------------------------------------------------------------- */
+
+/** Pauses or resumes the looping scenery and updates the button to match. */
+function applyMotionPaused(paused) {
+  document.documentElement.dataset.motion = paused ? 'paused' : 'playing';
+  const label = paused ? 'Play background motion' : 'Pause background motion';
+  motionToggle.setAttribute('aria-label', label);
+  motionToggle.title = label;
+}
+
+/** True if the user paused the scenery on this or an earlier visit. */
+function getSavedMotionPaused() {
+  try {
+    return localStorage.getItem(MOTION_KEY) === 'paused';
+  } catch {
+    return false;
+  }
+}
+
+/** The pause button: switch the scenery on or off and remember the choice. */
+function handleMotionToggle() {
+  const paused = document.documentElement.dataset.motion !== 'paused';
+  try {
+    if (paused) {
+      localStorage.setItem(MOTION_KEY, 'paused');
+    } else {
+      localStorage.removeItem(MOTION_KEY);
+    }
+  } catch (error) {
+    console.warn('Could not save the motion choice.', error);
+  }
+  applyMotionPaused(paused);
+}
+
+/** Stops the loops while the header is scrolled out of view, to save battery. */
+function watchSceneVisibility() {
+  new IntersectionObserver(([entry]) => {
+    document.documentElement.classList.toggle('scene-offscreen', !entry.isIntersecting);
+  }).observe(sky);
+}
+
+// True while an eye movement is waiting for the next frame, so a fast pointer
+// causes at most one update per frame
+let catLookPending = false;
+
+/** Turns the cat's pupils toward the pointer. */
+function handleCatLook(event) {
+  const still = reducedMotionQuery.matches || document.documentElement.dataset.motion === 'paused';
+  if (still || catLookPending) {
+    return;
+  }
+  catLookPending = true;
+  requestAnimationFrame(() => {
+    catLookPending = false;
+    const box = cat.getBoundingClientRect();
+    // From the middle of the cat's face to the pointer
+    const dx = event.clientX - (box.left + box.width * 0.35);
+    const dy = event.clientY - (box.top + box.height * 0.45);
+    const distance = Math.hypot(dx, dy) || 1;
+    catPupils.style.transform = `translate(${(dx / distance) * 2.4}px, ${(dy / distance) * 2}px)`;
+  });
 }
 
 /* --------------------------------------------------------------------------
@@ -326,6 +405,134 @@ function createIcon(pathData, size) {
 // A trash can, for the Delete buttons
 const TRASH_ICON = 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
 
+/** A whole number worked out from some text; the same text always gives the same number. */
+function hashText(text) {
+  let hash = 0;
+  for (const character of text) {
+    hash = (hash * 31 + character.codePointAt(0)) >>> 0; // >>> 0 keeps it a positive 32-bit number
+  }
+  return hash;
+}
+
+// How many category colors style.css defines (data-hue 0 to 7)
+const HUE_COUNT = 8;
+
+/**
+ * Gives every category a color number. A category's name picks its color; if
+ * another category already has that one, it takes the next free color. Colors
+ * repeat only when there are more than HUE_COUNT categories.
+ */
+function getCategoryHues() {
+  const hues = new Map();
+  const taken = new Set();
+  // In the order the categories were first used, so a new one never
+  // changes the color of an older one
+  for (const { category } of bookmarks) {
+    if (hues.has(category)) {
+      continue;
+    }
+    let hue = hashText(category) % HUE_COUNT;
+    while (taken.has(hue) && taken.size < HUE_COUNT) {
+      hue = (hue + 1) % HUE_COUNT;
+    }
+    taken.add(hue);
+    hues.set(category, hue);
+  }
+  return hues;
+}
+
+/** The first letter of a title. [...title] splits by character, so a title
+ *  starting with an emoji keeps the whole emoji. */
+function getInitial(title) {
+  return ([...title][0] || '?').toUpperCase();
+}
+
+// Only the first items in a list are animated; the rest are usually below the
+// screen, and measuring hundreds of cards would slow down typing in search
+const MAX_ANIMATED = 40;
+
+// The movement each list item is currently making, so it can be cancelled
+// (asking the browser with getAnimations() is slow for many items)
+const runningMoves = new WeakMap();
+
+const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+/**
+ * Changes what a list contains and animates the difference: items that stay
+ * glide from their old place to the new one, new items use the `enter`
+ * keyframes, and removed items fade out.
+ */
+function replaceItems(list, items, enter) {
+  const current = [...list.children];
+  if (current.length === items.length && current.every((item, i) => item === items[i])) {
+    return; // nothing changed, so leave focus and running animations alone
+  }
+  if (reducedMotionQuery.matches) {
+    list.replaceChildren(...items);
+    return;
+  }
+
+  // Measure first. An item caught mid-glide is measured where it is right
+  // now, so a quick second change carries on smoothly from there.
+  const before = new Map(
+    current.slice(0, MAX_ANIMATED).map((item) => [item, item.getBoundingClientRect()])
+  );
+  before.forEach((box, item) => runningMoves.get(item)?.cancel());
+
+  list.replaceChildren(...items);
+
+  // Read every new position before starting any animation, so the browser
+  // works out the layout once instead of once per item
+  const moves = items
+    .slice(0, MAX_ANIMATED)
+    .map((item) => ({ item, from: before.get(item), to: item.getBoundingClientRect() }));
+
+  let entering = 0;
+  moves.forEach(({ item, from, to }) => {
+    if (!from) {
+      // A short stagger when several arrive together, capped so nobody waits
+      runningMoves.set(item, item.animate(enter.keyframes, {
+        duration: enter.duration,
+        delay: Math.min(entering * 30, 300),
+        easing: EASE_OUT,
+        fill: 'backwards',
+      }));
+      entering += 1;
+    } else if (from.left !== to.left || from.top !== to.top) {
+      runningMoves.set(item, item.animate(
+        { transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px)`, 'none'] },
+        { duration: 380, easing: EASE_OUT }
+      ));
+    }
+  });
+
+  // Removed items are already gone from the list. A copy fades out in the
+  // same spot; "inert" keeps it away from the keyboard and screen readers.
+  const kept = new Set(items);
+  before.forEach((box, item) => {
+    if (kept.has(item) || box.bottom < 0 || box.top > window.innerHeight) {
+      return;
+    }
+    const ghost = item.cloneNode(true);
+    ghost.inert = true;
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      margin: '0',
+      listStyle: 'none',
+      pointerEvents: 'none',
+    });
+    document.body.append(ghost);
+    ghost
+      .animate({ opacity: [1, 0], transform: ['none', 'scale(0.92)'] }, { duration: 180, easing: 'ease-out' })
+      .finished.finally(() => ghost.remove());
+  });
+}
+
 /** Builds the card for one bookmark. */
 function createBookmarkCard(bookmark) {
   const item = document.createElement('li');
@@ -333,16 +540,19 @@ function createBookmarkCard(bookmark) {
   const card = document.createElement('article');
   card.className = 'bookmark-card';
 
-  // --- Top: monogram, then title link and short URL ---
+  // --- Top: ribbon, then title link and short URL ---
   const top = document.createElement('div');
   top.className = 'card-top';
 
-  // First letter of the title. [...title] splits by character, so a title
-  // starting with an emoji keeps the whole emoji. Decoration only.
-  const monogram = document.createElement('span');
-  monogram.className = 'monogram';
-  monogram.setAttribute('aria-hidden', 'true');
-  monogram.textContent = ([...bookmark.title][0] || '?').toUpperCase();
+  // Ribbon with the title's first letter. Decoration only. The outer part is
+  // a window that the inner part slides down in on hover.
+  const ribbon = document.createElement('span');
+  ribbon.className = 'ribbon';
+  ribbon.setAttribute('aria-hidden', 'true');
+  const ribbonBody = document.createElement('span');
+  ribbonBody.className = 'ribbon-body';
+  ribbonBody.textContent = getInitial(bookmark.title);
+  ribbon.append(ribbonBody);
 
   const meta = document.createElement('div');
   meta.className = 'card-meta';
@@ -372,21 +582,20 @@ function createBookmarkCard(bookmark) {
   url.textContent = formatDisplayUrl(bookmark.url);
 
   meta.append(title, url);
-  top.append(monogram, meta);
+  top.append(ribbon, meta);
 
   // --- Footer: category chip and delete button ---
   const footer = document.createElement('footer');
   footer.className = 'card-footer';
 
   // Pressing the chip shows only this category (pressing again shows all).
-  // aria-pressed tells screen readers whether that filter is on.
+  // updateCard() sets aria-pressed.
   const chip = document.createElement('button');
   chip.type = 'button';
   chip.className = 'chip';
   chip.dataset.category = bookmark.category;
   chip.textContent = bookmark.category;
   chip.setAttribute('aria-label', `Filter by category: ${bookmark.category}`);
-  chip.setAttribute('aria-pressed', String(filters.category === bookmark.category));
 
   // data-id tells the shared click handler which bookmark to delete
   const deleteButton = document.createElement('button');
@@ -403,16 +612,121 @@ function createBookmarkCard(bookmark) {
   return item;
 }
 
+// Cards already built, by bookmark ID. Reusing them is what lets a card glide
+// to its new place, and makes searching a long list much faster.
+const cardCache = new Map();
+
+/** Returns the bookmark's card, reusing the existing one, with its color and filter state current. */
+function getCard(bookmark, hues) {
+  // The text a card shows. If another tab changed it, the card is rebuilt.
+  const content = JSON.stringify([bookmark.title, bookmark.url, bookmark.category]);
+  let cached = cardCache.get(bookmark.id);
+  if (!cached || cached.content !== content) {
+    cached = { content, item: createBookmarkCard(bookmark) };
+    cached.chip = cached.item.querySelector('.chip');
+    cardCache.set(bookmark.id, cached);
+  }
+  cached.item.dataset.hue = hues.get(bookmark.category);
+  // aria-pressed tells screen readers whether this category's filter is on
+  cached.chip.setAttribute('aria-pressed', String(filters.category === bookmark.category));
+  return cached.item;
+}
+
+/** Forgets the cards and books of bookmarks that no longer exist. */
+function pruneCaches() {
+  const ids = new Set(bookmarks.map((bookmark) => bookmark.id));
+  for (const cache of [cardCache, bookCache]) {
+    for (const id of cache.keys()) {
+      if (!ids.has(id)) {
+        cache.delete(id);
+      }
+    }
+  }
+}
+
+// False until the first render, so cards don't animate when the page opens
+let hasRendered = false;
+
+const CARD_ENTER = {
+  duration: 450,
+  keyframes: { opacity: [0, 1], transform: ['translateY(-18px) scale(0.97)', 'none'] },
+};
+
 /**
  * Redraws the bookmark grid. Shows the welcoming empty state when nothing has
  * been saved yet, or a short "no matches" message when the search or filter
  * hides every bookmark.
  */
-function renderBookmarks(visible) {
-  bookmarkList.replaceChildren(...visible.map(createBookmarkCard));
+function renderBookmarks(visible, hues) {
+  const items = visible.map((bookmark) => getCard(bookmark, hues));
+  if (hasRendered) {
+    replaceItems(bookmarkList, items, CARD_ENTER);
+  } else {
+    bookmarkList.replaceChildren(...items);
+    hasRendered = true;
+  }
 
   emptyState.hidden = bookmarks.length > 0;
   noResults.hidden = bookmarks.length === 0 || visible.length > 0;
+}
+
+/* --- The bookshelf --- */
+
+// Books already built, by bookmark ID
+const bookCache = new Map();
+
+const BOOK_GAP = 2;    // must match .shelf-books gap in style.css
+const LEAN_SPACE = 11; // must match the last book's margin in style.css
+
+// A new book drops onto the shelf, lands, and settles
+const BOOK_ENTER = {
+  duration: 650,
+  keyframes: { opacity: [0, 1, 1], transform: ['translateY(-130px) rotate(9deg)', 'translateY(-20px) rotate(2deg)', 'none'] },
+};
+
+/** Builds one book. Its size and binding come from its ID, so it always looks the same. */
+function createBook(bookmark) {
+  const hash = hashText(bookmark.id);
+  const book = document.createElement('span');
+  book.className = 'book';
+  book.dataset.id = bookmark.id;
+  book.dataset.binding = hash % 2;
+  book.style.width = `${22 + (hash % 5) * 3}px`;
+  book.style.height = `${58 + (hash % 7) * 5}px`;
+
+  const body = document.createElement('span');
+  body.className = 'book-body';
+  book.append(body);
+  return book;
+}
+
+/**
+ * Puts the newest bookmarks that fit on the shelf, oldest on the left. Books
+ * hidden by the search or filter stay in the row but sink behind the panel.
+ */
+function renderShelf(visible, hues) {
+  const visibleIds = new Set(visible.map((bookmark) => bookmark.id));
+  const newestFirst = [...bookmarks].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const books = [];
+  let space = shelfBooks.clientWidth - LEAN_SPACE;
+  for (const bookmark of newestFirst) {
+    let book = bookCache.get(bookmark.id);
+    if (!book) {
+      book = createBook(bookmark);
+      bookCache.set(bookmark.id, book);
+    }
+    space -= parseInt(book.style.width, 10) + BOOK_GAP;
+    if (space < 0) {
+      break; // the shelf is full
+    }
+    book.title = bookmark.title;
+    book.dataset.hue = hues.get(bookmark.category);
+    book.firstChild.textContent = getInitial(bookmark.title);
+    book.classList.toggle('is-sunk', !visibleIds.has(bookmark.id));
+    books.unshift(book);
+  }
+  replaceItems(shelfBooks, books, BOOK_ENTER);
 }
 
 /** Refreshes the filter dropdown and the category suggestions in the add form. */
@@ -450,8 +764,11 @@ function renderCount(visibleCount) {
 /** Redraws everything from the current state. Called after every change. */
 function render() {
   renderCategoryOptions(); // first, because it may reset filters.category
+  pruneCaches();
   const visible = getVisibleBookmarks();
-  renderBookmarks(visible);
+  const hues = getCategoryHues();
+  renderBookmarks(visible, hues);
+  renderShelf(visible, hues);
   renderCount(visible.length);
 }
 
@@ -570,6 +887,14 @@ function handleAddBookmark(event) {
   resetValidation();
   titleInput.focus(); // ready for the next bookmark
   render();
+
+  // The cat looks up as the new book lands
+  if (!reducedMotionQuery.matches) {
+    catHead.animate(
+      { transform: ['none', 'translateY(-5px) rotate(-3deg)', 'none'] },
+      { duration: 700, delay: 150, easing: 'ease-in-out' }
+    );
+  }
 }
 
 /** As the user types: update the error if the field was already left once. */
@@ -622,6 +947,36 @@ function handleListClick(event) {
   restoreFocusAfterDelete(position);
 }
 
+/** Pointing at a card, or tabbing into it, lifts its book on the shelf. */
+function handleCardHighlight(event) {
+  const card = event.target.closest('li');
+  const id = card && card.querySelector('.btn-delete').dataset.id;
+  bookCache.forEach((book, bookId) => book.classList.toggle('is-lifted', bookId === id));
+}
+
+function clearCardHighlight() {
+  bookCache.forEach((book) => book.classList.remove('is-lifted'));
+}
+
+/**
+ * Clicking a book scrolls to its card and outlines it for a moment. This is
+ * an extra for mouse and touch; keyboard users go straight to the cards.
+ */
+function handleBookClick(event) {
+  const book = event.target.closest('.book');
+  const cached = book && cardCache.get(book.dataset.id);
+  if (!cached || !cached.item.isConnected) {
+    return;
+  }
+  cached.item.scrollIntoView({
+    behavior: reducedMotionQuery.matches ? 'auto' : 'smooth',
+    block: 'center',
+  });
+  const card = cached.item.firstChild;
+  card.classList.add('is-found');
+  setTimeout(() => card.classList.remove('is-found'), 1600);
+}
+
 /**
  * The deleted card took its focused Delete button with it, which would drop
  * keyboard focus back to the top of the page. Instead, focus the card that
@@ -639,7 +994,7 @@ function restoreFocusAfterDelete(position) {
 
 /**
  * A category chip: show only that category, or all of them if it's already
- * the active filter. The cards are redrawn, so focus goes back to the same
+ * the active filter. The cards are rearranged, so focus goes back to the same
  * card's chip (if it's still shown) instead of falling to the top of the page.
  */
 function handleChipClick(chip) {
@@ -711,6 +1066,9 @@ function handleStorageChange(event) {
   if (event.key === THEME_KEY || event.key === null) {
     applyTheme(getPreferredTheme(), { fade: true });
   }
+  if (event.key === MOTION_KEY || event.key === null) {
+    applyMotionPaused(getSavedMotionPaused());
+  }
 }
 
 /** The empty state's button: jump to the form so the user can start typing. */
@@ -729,6 +1087,11 @@ function init() {
   themeToggle.addEventListener('click', handleThemeToggle);
   systemDarkQuery.addEventListener('change', handleSystemThemeChange);
 
+  applyMotionPaused(getSavedMotionPaused());
+  motionToggle.addEventListener('click', handleMotionToggle);
+  watchSceneVisibility();
+  document.addEventListener('pointermove', handleCatLook, { passive: true });
+
   bookmarks = loadBookmarks();
 
   form.addEventListener('submit', handleAddBookmark);
@@ -737,6 +1100,12 @@ function init() {
     validator.input.addEventListener('blur', () => handleFieldBlur(validator));
   });
   bookmarkList.addEventListener('click', handleListClick);
+  bookmarkList.addEventListener('pointerover', handleCardHighlight);
+  bookmarkList.addEventListener('pointerleave', clearCardHighlight);
+  bookmarkList.addEventListener('focusin', handleCardHighlight);
+  bookmarkList.addEventListener('focusout', clearCardHighlight);
+  shelfBooks.addEventListener('click', handleBookClick);
+  window.addEventListener('resize', render); // a wider shelf fits more books
   emptyAddButton.addEventListener('click', handleEmptyAddClick);
   searchInput.addEventListener('input', handleSearch);
   categoryFilter.addEventListener('change', handleFilterChange);

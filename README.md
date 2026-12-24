@@ -8,6 +8,8 @@ Save, organise and find your links. Everything stays in your browser.
 
 - Add and delete bookmarks, grouped by category
 - Search by title or URL (press `/` to jump to search) and filter by category
+- A living bookshelf: every bookmark is a book, colored by category, that drops in when you save it and sinks when it doesn't match your search
+- An animated day and night sky, with a cat, a pause button and support for reduced motion
 - Form validation with clear error messages
 - Light and dark themes that follow your system until you choose one
 - Built for keyboard and screen reader use
