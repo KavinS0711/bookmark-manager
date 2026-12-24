@@ -1,22 +1,38 @@
 # Bookmark Manager
 
-Save, organise and find your links. Everything stays in your browser.
+Save, organise and find your links on a living bookshelf. Every bookmark becomes a book, and everything stays in your browser.
 
-![Bookmark manager with a few saved links](docs/screenshot.png)
+![The bookmark manager: a row of colored books and a cat under a morning sky, above the bookmark cards](docs/screenshot.png)
 
 ## Features
 
+**Bookmarks**
+
 - Add and delete bookmarks, grouped by category
 - Search by title or URL (press `/` to jump to search) and filter by category
-- A living bookshelf: every bookmark is a book, colored by category, that drops in when you save it and sinks when it doesn't match your search
-- An animated day and night sky, with a cat, a pause button and support for reduced motion
-- Form validation with clear error messages
-- Light and dark themes that follow your system until you choose one
+- Clear error messages when something in the form needs fixing
+
+**The bookshelf**
+
+- Each category gets its own color, shared by its books, card ribbons and labels
+- New books drop onto the shelf, and books that don't match your search sink out of sight
+- Point at a card to lift its book, or click a book to jump to its card
+- The shelf shows your newest bookmarks, as many as fit your screen
+
+**The scenery**
+
+- Light and dark themes that follow your system until you choose one: the sun sets and the moon rises when you switch
+- Drifting clouds, twinkling stars, and a cat that watches your pointer by day and sleeps at night
+- A pause button for the background motion, which remembers your choice
+
+**Accessibility**
+
 - Built for keyboard and screen reader use
+- Follows your system's reduced-motion setting
 
 ## Built with
 
-Plain HTML, CSS and JavaScript, with no frameworks or build step. Bookmarks are saved in `localStorage`. Developed with Claude Code.
+Plain HTML, CSS and JavaScript, with no frameworks, libraries or build step. All the artwork is drawn in SVG and CSS, so the app makes no network requests. Bookmarks are saved in `localStorage`. Developed with Claude Code.
 
 ## Run it
 
