@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bookmark Manager</title>
+  <!-- Colors the browser's own bar on phones to match the sky; app.js updates it -->
+  <meta name="theme-color" content="#9ed3ea">
   <!-- Picks the theme BEFORE the page is drawn. It has to run here, not in
        app.js (which runs after the page is shown), or a saved dark theme
        would flash white on every load. Uses the saved choice if there is
@@ -23,6 +25,9 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <!-- Lets keyboard users jump past the header; visible only while focused -->
+  <a class="skip-link" href="#main">Skip to bookmarks</a>
+
   <!-- Icons are inline SVGs rather than an icon font, so the page makes no
        network requests and works offline. aria-hidden on each one: the text
        or label next to it already says what it means. -->
@@ -95,7 +100,7 @@
     </div>
   </header>
 
-  <main class="container">
+  <main id="main" class="container">
     <!-- The bookshelf: one book per bookmark, drawn by app.js, standing on the
          top edge of the Quick save panel. Hidden from screen readers because
          the cards below hold the same bookmarks as real links. -->
@@ -142,7 +147,7 @@
              and aria-live="polite" reads it out as soon as it appears. -->
         <div class="field">
           <label for="title-input" class="visually-hidden">Title</label>
-          <input id="title-input" name="title" type="text" maxlength="200" required
+          <input id="title-input" name="title" type="text" maxlength="200" required autocomplete="off"
                  placeholder="Title (e.g. MDN Web Docs)" aria-describedby="title-error">
           <p id="title-error" class="field-error" aria-live="polite"></p>
         </div>
@@ -151,13 +156,14 @@
           <!-- type="text" + inputmode="url": phones show the URL keyboard, but the
                browser doesn't reject "example.com" before app.js can add https:// -->
           <input id="url-input" name="url" type="text" inputmode="url" required
+                 autocomplete="off" autocapitalize="none" spellcheck="false"
                  placeholder="URL (e.g. example.com)" aria-describedby="url-error">
           <p id="url-error" class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
           <label for="category-input" class="visually-hidden">Category</label>
           <!-- list="category-list": suggest categories already in use, but allow new ones -->
-          <input id="category-input" name="category" type="text" maxlength="50" required
+          <input id="category-input" name="category" type="text" maxlength="50" required autocomplete="off"
                  list="category-list" placeholder="Category (e.g. Design)" aria-describedby="category-error">
           <datalist id="category-list"></datalist>
           <p id="category-error" class="field-error" aria-live="polite"></p>
@@ -170,6 +176,21 @@
           Add bookmark
         </button>
       </form>
+
+      <!-- Shown when the typed URL is already saved. "Show it" comes first, so
+           pressing Enter twice can't add a copy by accident. -->
+      <div id="duplicate-warning" class="duplicate-warning" hidden>
+        <svg class="twin-books" aria-hidden="true" viewBox="0 0 44 40" width="44" height="40">
+          <path class="twin-back" d="M5 6h14v32H5z"/>
+          <path class="twin-front" d="M23 6h14v32H23z"/>
+          <path class="twin-bands" d="M5 12h14M5 32h14M23 12h14M23 32h14"/>
+        </svg>
+        <p id="duplicate-text"></p>
+        <div class="duplicate-actions">
+          <button id="duplicate-show" type="button" class="btn btn-secondary">Show it</button>
+          <button id="duplicate-add" type="button" class="btn btn-secondary">Add anyway</button>
+        </div>
+      </div>
 
       <!-- For problems that aren't about one field, such as storage being full.
            role="alert": screen readers announce it as soon as it appears. -->
@@ -184,14 +205,20 @@
             <circle cx="11" cy="11" r="7"/>
             <path d="M20 20l-3.5-3.5"/>
           </svg>
-          <label for="search-input" class="visually-hidden">Search bookmarks by title or URL</label>
+          <label for="search-input" class="visually-hidden">Search bookmarks by title, URL or category</label>
           <!-- aria-keyshortcuts: tells screen readers that "/" jumps here -->
-          <input id="search-input" type="search" placeholder="Search titles or URLs…" aria-keyshortcuts="/">
+          <input id="search-input" name="search" type="search" autocomplete="off" placeholder="Search bookmarks…" aria-keyshortcuts="/">
           <kbd class="search-kbd" aria-hidden="true">/</kbd>
         </div>
         <label for="category-filter" class="visually-hidden">Filter by category</label>
-        <select id="category-filter">
+        <select id="category-filter" name="category-filter">
           <option value="">All categories</option>
+        </select>
+        <label for="sort-select" class="visually-hidden">Sort bookmarks</label>
+        <select id="sort-select" name="sort">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="title">A to Z</option>
         </select>
       </div>
 
@@ -200,6 +227,26 @@
         <button id="clear-filters" type="button" class="link-button" hidden>Clear filters</button>
         <!-- aria-live="polite": the updated count is read out after the user finishes typing -->
         <p id="result-count" class="result-count" aria-live="polite"></p>
+
+        <!-- Backup: save every bookmark to a file, or load a file back in -->
+        <div class="backup-tools">
+          <button id="export-button" type="button" class="btn btn-secondary btn-tool">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+              <path d="M4 15v5h16v-5"/>
+              <path class="arrow-down" d="M12 4v11M8 11l4 4 4-4"/>
+            </svg>
+            Export
+          </button>
+          <button id="import-button" type="button" class="btn btn-secondary btn-tool">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+              <path d="M4 15v5h16v-5"/>
+              <path class="arrow-up" d="M12 15V4M8 8l4-4 4 4"/>
+            </svg>
+            Import
+          </button>
+          <!-- The Import buttons open this file picker -->
+          <input id="import-input" type="file" accept=".json,application/json" aria-label="Choose a bookmarks backup file" hidden>
+        </div>
       </div>
     </section>
 
@@ -223,14 +270,22 @@
           <h3>Your collection starts here</h3>
           <p>Save the sites you love so they're always one click away. Add your first bookmark above.</p>
         </div>
-        <button id="empty-add-button" type="button" class="btn btn-primary">Add your first bookmark</button>
+        <div class="state-actions">
+          <button id="empty-add-button" type="button" class="btn btn-primary">Add your first bookmark</button>
+          <button id="empty-import-button" type="button" class="btn btn-secondary">Import a backup</button>
+        </div>
       </div>
 
       <!-- Shown when there are bookmarks but none match the search or filter -->
       <div id="no-results" class="state-panel" hidden>
-        <svg class="icon state-icon" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="M20 20l-3.5-3.5M4 4l16 16"/>
+        <!-- A shelf with a gap where the missing book would be -->
+        <svg class="gap-shelf" aria-hidden="true" viewBox="0 0 150 80" width="150" height="80">
+          <path class="gap-book-1" d="M22 18h18v54H22z"/>
+          <path class="gap-book-2" d="M42 28h15v44H42z"/>
+          <path class="gap-missing" d="M64 14h20v58H64z"/>
+          <path class="gap-book-3" d="M91 22h17v50H91z"/>
+          <path class="gap-book-4" d="M110 30h16v42h-16z"/>
+          <path class="gap-floor" d="M8 74h134"/>
         </svg>
         <div class="state-text">
           <h3>No matching bookmarks</h3>
@@ -240,5 +295,58 @@
       </div>
     </section>
   </main>
+
+  <!-- Edit window, drawn as an open book: a live preview of the book on the
+       left page, the form on the right. <dialog> handles the focus trap,
+       Escape, and hiding the page behind it from screen readers. -->
+  <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-heading">
+    <div class="open-book">
+      <div class="page page-left" aria-hidden="true">
+        <div id="edit-preview" class="preview-book"><span id="edit-preview-title"></span></div>
+        <div class="preview-shelf"></div>
+      </div>
+      <form id="edit-form" class="page page-right" novalidate>
+        <h2 id="edit-heading">Edit bookmark</h2>
+        <div class="field">
+          <label for="edit-title">Title</label>
+          <input id="edit-title" name="title" type="text" maxlength="200" required autocomplete="off" aria-describedby="edit-title-error">
+          <p id="edit-title-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="edit-url">URL</label>
+          <input id="edit-url" name="url" type="text" inputmode="url" required
+                 autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="edit-url-error">
+          <p id="edit-url-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="edit-category">Category</label>
+          <input id="edit-category" name="category" type="text" maxlength="50" required autocomplete="off"
+                 list="category-list" aria-describedby="edit-category-error">
+          <p id="edit-category-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <p id="edit-message" class="form-error" role="alert" hidden></p>
+        <div class="edit-actions">
+          <button id="edit-cancel" type="button" class="btn btn-secondary">Cancel</button>
+          <button id="edit-save" type="submit" class="btn btn-primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Short messages at the bottom of the screen, such as "Deleted … Undo" -->
+  <aside id="toast" class="toast" aria-label="Notification" hidden>
+    <span class="toast-book" aria-hidden="true"></span>
+    <p id="toast-text" class="toast-text"></p>
+    <button id="toast-action" type="button" class="toast-action"></button>
+    <button id="toast-close" type="button" class="toast-close" aria-label="Dismiss message">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <!-- A ribbon that shortens as the time runs out -->
+    <span class="toast-timer" aria-hidden="true"></span>
+  </aside>
+
+  <!-- Always on the page, because screen readers only reliably read out changes
+       to a live region that was already there -->
+  <p id="announcer" class="visually-hidden" role="status"></p>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* ==========================================================================
    Bookmark Manager
-   Adds, deletes, filters and searches bookmarks, and keeps them in localStorage.
+   Adds, edits, deletes, sorts, filters and searches bookmarks, exports and
+   imports them, and keeps them in localStorage.
 
    A bookmark looks like this:
      { id: "lq3k9x2a7f", title: "MDN", url: "https://developer.mozilla.org/",
@@ -28,6 +29,13 @@ const THEME_FADE_MS = 300;
 // The localStorage key that remembers the scenery was paused ('paused' or missing)
 const MOTION_KEY = 'motion';
 
+// The localStorage key for the chosen sort order (a key of SORTS below)
+const SORT_KEY = 'sort';
+
+// The localStorage key for each category's color number, so a category keeps
+// its color however the bookmarks around it change
+const HUES_KEY = 'categoryHues';
+
 // Reports whether the user asked their system for less movement
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -46,6 +54,31 @@ const categoryFilter = document.getElementById('category-filter');
 const bookmarkList = document.getElementById('bookmark-list');
 const emptyState = document.getElementById('empty-state');
 const emptyAddButton = document.getElementById('empty-add-button');
+const emptyImportButton = document.getElementById('empty-import-button');
+const sortSelect = document.getElementById('sort-select');
+const exportButton = document.getElementById('export-button');
+const importButton = document.getElementById('import-button');
+const importInput = document.getElementById('import-input');
+const duplicateWarning = document.getElementById('duplicate-warning');
+const duplicateText = document.getElementById('duplicate-text');
+const duplicateShow = document.getElementById('duplicate-show');
+const duplicateAdd = document.getElementById('duplicate-add');
+const editDialog = document.getElementById('edit-dialog');
+const editForm = document.getElementById('edit-form');
+const editTitle = document.getElementById('edit-title');
+const editUrl = document.getElementById('edit-url');
+const editCategory = document.getElementById('edit-category');
+const editMessage = document.getElementById('edit-message');
+const editSave = document.getElementById('edit-save');
+const editCancel = document.getElementById('edit-cancel');
+const editPreview = document.getElementById('edit-preview');
+const editPreviewTitle = document.getElementById('edit-preview-title');
+const toast = document.getElementById('toast');
+const toastText = document.getElementById('toast-text');
+const toastAction = document.getElementById('toast-action');
+const toastClose = document.getElementById('toast-close');
+const announcer = document.getElementById('announcer');
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const noResults = document.getElementById('no-results');
 const noResultsClear = document.getElementById('no-results-clear');
 const clearFiltersButton = document.getElementById('clear-filters');
@@ -71,9 +104,23 @@ const filters = {
   category: '', // selected category; '' means "All categories"
 };
 
+let sortOrder = 'newest'; // a key of SORTS
+
 /* --------------------------------------------------------------------------
    Storage
    -------------------------------------------------------------------------- */
+
+/** True if a value has every field the app relies on, and a safe address. */
+function isBookmark(item) {
+  return Boolean(
+    item &&
+      typeof item.id === 'string' &&
+      typeof item.title === 'string' &&
+      typeof item.url === 'string' &&
+      typeof item.category === 'string' &&
+      isSafeUrl(item.url)
+  );
+}
 
 /**
  * Reads the saved bookmarks from localStorage.
@@ -86,16 +133,7 @@ function loadBookmarks() {
     if (!Array.isArray(saved)) {
       return [];
     }
-    // Keep only entries that have every field the app relies on
-    return saved.filter(
-      (item) =>
-        item &&
-        typeof item.id === 'string' &&
-        typeof item.title === 'string' &&
-        typeof item.url === 'string' &&
-        typeof item.category === 'string' &&
-        isSafeUrl(item.url)
-    );
+    return saved.filter(isBookmark); // skip damaged or unsafe entries
   } catch (error) {
     console.warn('Could not read saved bookmarks, starting with an empty list.', error);
     return [];
@@ -104,7 +142,8 @@ function loadBookmarks() {
 
 /**
  * Writes the current bookmark list to localStorage.
- * Returns false if the browser refused (for example, storage is full or disabled).
+ * Returns false if the browser refused (for example, storage is full or
+ * disabled); the caller then undoes its change and shows SAVE_ERROR.
  */
 function saveBookmarks() {
   try {
@@ -112,10 +151,13 @@ function saveBookmarks() {
     return true;
   } catch (error) {
     console.error('Could not save bookmarks.', error);
-    showFormError('Your bookmarks could not be saved. Browser storage may be full or turned off.');
     return false;
   }
 }
+
+const SAVE_ERROR =
+  'That change could not be saved. Browser storage may be full or turned off. ' +
+  'Check this site\u2019s storage settings, or export a backup and delete some bookmarks, then try again.';
 
 /* --------------------------------------------------------------------------
    Theme
@@ -166,6 +208,7 @@ function applyTheme(theme, { fade = false } = {}) {
   }
 
   root.dataset.theme = theme;
+  themeColorMeta.content = theme === 'dark' ? '#0b0e24' : '#9ed3ea'; // the top of the sky
 
   // The toggle names the theme it switches TO. Its visible word ("Dark")
   // is part of its accessible name ("Switch to dark theme"), so voice
@@ -324,13 +367,31 @@ function normalizeUrl(value) {
 /**
  * Trims extra spaces and reuses the spelling of an existing category when the
  * only difference is capitalization, so "work" joins an existing "Work".
+ * When editing, pass the other bookmarks as `list`, so the only bookmark in
+ * "work" can still be corrected to "Work".
  */
-function normalizeCategory(value) {
+function normalizeCategory(value, list = bookmarks) {
   const cleaned = value.trim().replace(/\s+/g, ' ');
-  const existing = getCategories().find(
+  const existing = getCategories(list).find(
     (category) => category.toLowerCase() === cleaned.toLowerCase()
   );
   return existing || cleaned;
+}
+
+/**
+ * Boils a URL down to what makes it the same page, to spot duplicates:
+ * http and https, "www.", and a "/" at the end make no difference.
+ */
+function getUrlKey(value) {
+  const url = new URL(value);
+  const host = url.host.replace(/^www\./, '');
+  return host + url.pathname.replace(/\/+$/, '') + url.search + url.hash;
+}
+
+/** Finds a saved bookmark for the same page, ignoring the one with exceptId. */
+function findDuplicate(url, exceptId) {
+  const key = getUrlKey(url);
+  return bookmarks.find((bookmark) => bookmark.id !== exceptId && getUrlKey(bookmark.url) === key);
 }
 
 /**
@@ -355,14 +416,35 @@ function isFiltering() {
 }
 
 /** Returns the distinct categories in use, sorted alphabetically. */
-function getCategories() {
-  const unique = new Set(bookmarks.map((bookmark) => bookmark.category));
+function getCategories(list = bookmarks) {
+  const unique = new Set(list.map((bookmark) => bookmark.category));
   return [...unique].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 
+// Compares titles the way people expect: ignoring capitals, and with "Part 2"
+// before "Part 10". Built once, because creating it is slow.
+const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+// The sort orders in the Sort menu. "|| 0" guards entries missing a date.
+const SORTS = {
+  newest: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
+  oldest: (a, b) => (a.createdAt || 0) - (b.createdAt || 0),
+  title: (a, b) => titleCollator.compare(a.title, b.title),
+};
+
+/** The sort order chosen on an earlier visit, or newest first. */
+function getSavedSort() {
+  try {
+    const saved = localStorage.getItem(SORT_KEY);
+    return Object.hasOwn(SORTS, saved) ? saved : 'newest';
+  } catch {
+    return 'newest';
+  }
+}
+
 /**
- * Applies the category filter and the search text together, newest first.
- * Search ignores capitalization and matches either the title or the URL.
+ * Applies the category filter, the search text and the sort order together.
+ * Search ignores capitalization and matches the title, URL or category.
  */
 function getVisibleBookmarks() {
   const query = filters.search.trim().toLowerCase();
@@ -372,10 +454,11 @@ function getVisibleBookmarks() {
     .filter(
       (bookmark) =>
         !query ||
-        bookmark.title.toLowerCase().includes(query) ||
-        bookmark.url.toLowerCase().includes(query)
+        [bookmark.title, bookmark.url, bookmark.category].some((text) =>
+          text.toLowerCase().includes(query)
+        )
     )
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); // || 0 guards entries missing a date
+    .sort(SORTS[sortOrder]);
 }
 
 /* --------------------------------------------------------------------------
@@ -385,10 +468,11 @@ function getVisibleBookmarks() {
    -------------------------------------------------------------------------- */
 
 /**
- * Builds a line icon like the ones in index.html. pathData is the SVG path.
+ * Builds a line icon like the ones in index.html, from one or more SVG paths.
+ * The first path gets the class "icon-part", so CSS can move it on hover.
  * aria-hidden: the button or text next to it already says what it means.
  */
-function createIcon(pathData, size) {
+function createIcon(paths, size) {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'icon');
@@ -396,14 +480,21 @@ function createIcon(pathData, size) {
   svg.setAttribute('width', size);
   svg.setAttribute('height', size);
   svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', pathData);
-  svg.append(path);
+  paths.forEach((pathData, index) => {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', pathData);
+    if (index === 0) {
+      path.setAttribute('class', 'icon-part');
+    }
+    svg.append(path);
+  });
   return svg;
 }
 
-// A trash can, for the Delete buttons
-const TRASH_ICON = 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
+// A trash can for the Delete buttons (the lid first, so it can open), and a
+// pencil for the Edit buttons
+const TRASH_ICON = ['M4 7h16M9 7V4h6v3', 'M10 11v6M14 11v6M6 7l1 13h10l1-13'];
+const PENCIL_ICON = ['M4 20l1-4L16 5l3 3L8 19z'];
 
 /** A whole number worked out from some text; the same text always gives the same number. */
 function hashText(text) {
@@ -417,17 +508,52 @@ function hashText(text) {
 // How many category colors style.css defines (data-hue 0 to 7)
 const HUE_COUNT = 8;
 
+// The color number of every category seen so far, by name. Categories that
+// were deleted stay in here, so undoing a delete brings the color back too.
+let savedHues = new Map();
+
+function loadHues() {
+  try {
+    const saved = Object.entries(JSON.parse(localStorage.getItem(HUES_KEY)) || {});
+    savedHues = new Map(
+      saved.filter(([, hue]) => Number.isInteger(hue) && hue >= 0 && hue < HUE_COUNT)
+    );
+  } catch {
+    savedHues = new Map(); // damaged or unavailable: colors are simply picked again
+  }
+}
+
+/** Remembers the colors in use. Losing them only changes colors, so errors are ignored. */
+function rememberHues(hues) {
+  if ([...hues].every(([category, hue]) => savedHues.get(category) === hue)) {
+    return;
+  }
+  hues.forEach((hue, category) => savedHues.set(category, hue));
+  try {
+    localStorage.setItem(HUES_KEY, JSON.stringify(Object.fromEntries(savedHues)));
+  } catch (error) {
+    console.warn('Could not save the category colors.', error);
+  }
+}
+
 /**
- * Gives every category a color number. A category's name picks its color; if
- * another category already has that one, it takes the next free color. Colors
- * repeat only when there are more than HUE_COUNT categories.
+ * Gives every category in the list a color number: the one it had before, or
+ * for a new category one picked from its name. If another category already has
+ * that one, it takes the next free color. Colors repeat only when there are
+ * more than HUE_COUNT categories.
  */
-function getCategoryHues() {
+function getCategoryHues(list = bookmarks) {
   const hues = new Map();
   const taken = new Set();
-  // In the order the categories were first used, so a new one never
-  // changes the color of an older one
-  for (const { category } of bookmarks) {
+  // Categories that already have a color go first, so a new one can't take it
+  for (const category of new Set(list.map((bookmark) => bookmark.category))) {
+    const hue = savedHues.get(category);
+    if (hue !== undefined && (!taken.has(hue) || taken.size >= HUE_COUNT)) {
+      hues.set(category, hue);
+      taken.add(hue);
+    }
+  }
+  for (const { category } of list) {
     if (hues.has(category)) {
       continue;
     }
@@ -459,10 +585,11 @@ const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 /**
  * Changes what a list contains and animates the difference: items that stay
- * glide from their old place to the new one, new items use the `enter`
- * keyframes, and removed items fade out.
+ * travel from their old place to the new one, new items use motion.enter, and
+ * removed items leave with motion.exit. With motion.lift, items hop up to that
+ * many pixels on the way, so books jump over each other when sorted.
  */
-function replaceItems(list, items, enter) {
+function replaceItems(list, items, motion) {
   const current = [...list.children];
   if (current.length === items.length && current.every((item, i) => item === items[i])) {
     return; // nothing changed, so leave focus and running animations alone
@@ -491,17 +618,25 @@ function replaceItems(list, items, enter) {
   moves.forEach(({ item, from, to }) => {
     if (!from) {
       // A short stagger when several arrive together, capped so nobody waits
-      runningMoves.set(item, item.animate(enter.keyframes, {
-        duration: enter.duration,
+      runningMoves.set(item, item.animate(motion.enter.keyframes, {
+        duration: motion.enter.duration,
         delay: Math.min(entering * 30, 300),
         easing: EASE_OUT,
         fill: 'backwards',
       }));
       entering += 1;
     } else if (from.left !== to.left || from.top !== to.top) {
+      const dx = from.left - to.left;
+      const dy = from.top - to.top;
+      // Short moves get a small hop, long ones the full height
+      const lift = Math.min(motion.lift || 0, Math.abs(dx) * 0.4);
+      const path = [`translate(${dx}px, ${dy}px)`, 'none'];
+      if (lift) {
+        path.splice(1, 0, `translate(${dx * 0.4}px, ${dy * 0.4 - lift}px)`);
+      }
       runningMoves.set(item, item.animate(
-        { transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px)`, 'none'] },
-        { duration: 380, easing: EASE_OUT }
+        { transform: path },
+        { duration: lift ? 600 : 380, easing: lift ? 'ease-in-out' : EASE_OUT }
       ));
     }
   });
@@ -528,15 +663,13 @@ function replaceItems(list, items, enter) {
     });
     document.body.append(ghost);
     ghost
-      .animate({ opacity: [1, 0], transform: ['none', 'scale(0.92)'] }, { duration: 180, easing: 'ease-out' })
+      .animate(motion.exit.keyframes, { duration: motion.exit.duration, easing: 'ease-out' })
       .finished.finally(() => ghost.remove());
   });
 }
 
 /** Builds the card for one bookmark. */
 function createBookmarkCard(bookmark) {
-  const item = document.createElement('li');
-
   const card = document.createElement('article');
   card.className = 'bookmark-card';
 
@@ -589,7 +722,7 @@ function createBookmarkCard(bookmark) {
   footer.className = 'card-footer';
 
   // Pressing the chip shows only this category (pressing again shows all).
-  // updateCard() sets aria-pressed.
+  // getCard() sets aria-pressed.
   const chip = document.createElement('button');
   chip.type = 'button';
   chip.className = 'chip';
@@ -597,19 +730,30 @@ function createBookmarkCard(bookmark) {
   chip.textContent = bookmark.category;
   chip.setAttribute('aria-label', `Filter by category: ${bookmark.category}`);
 
-  // data-id tells the shared click handler which bookmark to delete
+  // data-id tells the shared click handler which bookmark to edit or delete
+  const editButton = document.createElement('button');
+  editButton.type = 'button';
+  editButton.className = 'btn-icon btn-edit';
+  editButton.dataset.id = bookmark.id;
+  editButton.setAttribute('aria-label', `Edit bookmark ${bookmark.title}`);
+  editButton.title = 'Edit';
+  editButton.append(createIcon(PENCIL_ICON, 16));
+
   const deleteButton = document.createElement('button');
   deleteButton.type = 'button';
-  deleteButton.className = 'btn-delete';
+  deleteButton.className = 'btn-icon btn-delete';
   deleteButton.dataset.id = bookmark.id;
   deleteButton.setAttribute('aria-label', `Delete bookmark ${bookmark.title}`);
   deleteButton.title = 'Delete';
   deleteButton.append(createIcon(TRASH_ICON, 16));
 
-  footer.append(chip, deleteButton);
+  const actions = document.createElement('div');
+  actions.className = 'card-actions';
+  actions.append(editButton, deleteButton);
+
+  footer.append(chip, actions);
   card.append(top, footer);
-  item.append(card);
-  return item;
+  return card;
 }
 
 // Cards already built, by bookmark ID. Reusing them is what lets a card glide
@@ -618,13 +762,18 @@ const cardCache = new Map();
 
 /** Returns the bookmark's card, reusing the existing one, with its color and filter state current. */
 function getCard(bookmark, hues) {
-  // The text a card shows. If another tab changed it, the card is rebuilt.
+  // The text a card shows. If it was edited, here or in another tab, the card's
+  // contents are rebuilt inside the same list item, so it stays in place.
   const content = JSON.stringify([bookmark.title, bookmark.url, bookmark.category]);
   let cached = cardCache.get(bookmark.id);
-  if (!cached || cached.content !== content) {
-    cached = { content, item: createBookmarkCard(bookmark) };
-    cached.chip = cached.item.querySelector('.chip');
+  if (!cached) {
+    cached = { item: document.createElement('li') };
     cardCache.set(bookmark.id, cached);
+  }
+  if (cached.content !== content) {
+    cached.content = content;
+    cached.item.replaceChildren(createBookmarkCard(bookmark));
+    cached.chip = cached.item.querySelector('.chip');
   }
   cached.item.dataset.hue = hues.get(bookmark.category);
   // aria-pressed tells screen readers whether this category's filter is on
@@ -647,9 +796,15 @@ function pruneCaches() {
 // False until the first render, so cards don't animate when the page opens
 let hasRendered = false;
 
-const CARD_ENTER = {
-  duration: 450,
-  keyframes: { opacity: [0, 1], transform: ['translateY(-18px) scale(0.97)', 'none'] },
+const CARD_MOTION = {
+  enter: {
+    duration: 450,
+    keyframes: { opacity: [0, 1], transform: ['translateY(-18px) scale(0.97)', 'none'] },
+  },
+  exit: {
+    duration: 180,
+    keyframes: { opacity: [1, 0], transform: ['none', 'scale(0.92)'] },
+  },
 };
 
 /**
@@ -660,7 +815,7 @@ const CARD_ENTER = {
 function renderBookmarks(visible, hues) {
   const items = visible.map((bookmark) => getCard(bookmark, hues));
   if (hasRendered) {
-    replaceItems(bookmarkList, items, CARD_ENTER);
+    replaceItems(bookmarkList, items, CARD_MOTION);
   } else {
     bookmarkList.replaceChildren(...items);
     hasRendered = true;
@@ -678,10 +833,24 @@ const bookCache = new Map();
 const BOOK_GAP = 2;    // must match .shelf-books gap in style.css
 const LEAN_SPACE = 11; // must match the last book's margin in style.css
 
-// A new book drops onto the shelf, lands, and settles
-const BOOK_ENTER = {
-  duration: 650,
-  keyframes: { opacity: [0, 1, 1], transform: ['translateY(-130px) rotate(9deg)', 'translateY(-20px) rotate(2deg)', 'none'] },
+const BOOK_MOTION = {
+  // A new book drops onto the shelf, lands, and settles
+  enter: {
+    duration: 650,
+    keyframes: {
+      opacity: [0, 1, 1],
+      transform: ['translateY(-130px) rotate(9deg)', 'translateY(-20px) rotate(2deg)', 'none'],
+    },
+  },
+  // A deleted book is pulled out, tips over and fades
+  exit: {
+    duration: 420,
+    keyframes: {
+      opacity: [1, 1, 0],
+      transform: ['none', 'translateY(-34px) rotate(-6deg)', 'translateY(-64px) rotate(-24deg)'],
+    },
+  },
+  lift: 44,
 };
 
 /** Builds one book. Its size and binding come from its ID, so it always looks the same. */
@@ -701,14 +870,40 @@ function createBook(bookmark) {
 }
 
 /**
- * Puts the newest bookmarks that fit on the shelf, oldest on the left. Books
- * hidden by the search or filter stay in the row but sink behind the panel.
+ * Makes a book hop where it stands, to point it out. Uses `translate`, which
+ * adds to the transform a travelling book may already have.
+ */
+function hopBook(id, delay = 0) {
+  const book = bookCache.get(id);
+  if (!book || !book.isConnected || book.classList.contains('is-sunk') || reducedMotionQuery.matches) {
+    return;
+  }
+  book.firstChild.animate(
+    { translate: ['0 0', '0 -26px', '0 0', '0 -9px', '0 0'] },
+    { duration: 620, delay, easing: 'ease-in-out' }
+  );
+}
+
+/** The cat looks up, for example as a new book lands. */
+function perkCat() {
+  if (!reducedMotionQuery.matches) {
+    catHead.animate(
+      { transform: ['none', 'translateY(-5px) rotate(-3deg)', 'none'] },
+      { duration: 700, delay: 150, easing: 'ease-in-out' }
+    );
+  }
+}
+
+/**
+ * Puts the newest bookmarks that fit on the shelf, in the chosen sort order:
+ * A to Z reads left to right, and otherwise the first in the list stands
+ * nearest the cat. Books hidden by the search or filter stay in the row but sink behind the panel.
  */
 function renderShelf(visible, hues) {
   const visibleIds = new Set(visible.map((bookmark) => bookmark.id));
-  const newestFirst = [...bookmarks].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const newestFirst = [...bookmarks].sort(SORTS.newest);
 
-  const books = [];
+  const shown = [];
   let space = shelfBooks.clientWidth - LEAN_SPACE;
   for (const bookmark of newestFirst) {
     let book = bookCache.get(bookmark.id);
@@ -724,9 +919,12 @@ function renderShelf(visible, hues) {
     book.dataset.hue = hues.get(bookmark.category);
     book.firstChild.textContent = getInitial(bookmark.title);
     book.classList.toggle('is-sunk', !visibleIds.has(bookmark.id));
-    books.unshift(book);
+    shown.push(bookmark);
   }
-  replaceItems(shelfBooks, books, BOOK_ENTER);
+
+  const leftToRight = { newest: SORTS.oldest, oldest: SORTS.newest, title: SORTS.title }[sortOrder];
+  const books = shown.sort(leftToRight).map((bookmark) => bookCache.get(bookmark.id));
+  replaceItems(shelfBooks, books, BOOK_MOTION);
 }
 
 /** Refreshes the filter dropdown and the category suggestions in the add form. */
@@ -752,9 +950,9 @@ function renderCount(visibleCount) {
   if (total === 0) {
     resultCount.textContent = '';
   } else if (visibleCount === total) {
-    resultCount.textContent = `${total} bookmark${total === 1 ? '' : 's'}`;
+    resultCount.textContent = countBookmarks(total);
   } else {
-    resultCount.textContent = `Showing ${visibleCount} of ${total}`;
+    resultCount.textContent = `Showing ${visibleCount.toLocaleString()} of ${total.toLocaleString()}`;
   }
 
   // "Clear filters" appears only while a search or filter is active
@@ -767,6 +965,7 @@ function render() {
   pruneCaches();
   const visible = getVisibleBookmarks();
   const hues = getCategoryHues();
+  rememberHues(hues);
   renderBookmarks(visible, hues);
   renderShelf(visible, hues);
   renderCount(visible.length);
@@ -783,39 +982,45 @@ function render() {
 
 const TITLE_MIN_LENGTH = 2;
 
-/** The rule for each form field, in the order the fields appear. */
-const validators = [
-  {
-    input: titleInput,
-    error: document.getElementById('title-error'),
-    validate(value) {
-      const title = value.trim();
-      if (!title) return 'Please enter a title.';
-      if (title.length < TITLE_MIN_LENGTH) {
-        return `Title must be at least ${TITLE_MIN_LENGTH} characters.`;
-      }
-      return '';
+/** The rules for one form's fields, in the order they appear. Add and Edit share them. */
+function createValidators(title, url, category) {
+  const getError = (input) => document.getElementById(input.getAttribute('aria-describedby'));
+  return [
+    {
+      input: title,
+      error: getError(title),
+      validate(value) {
+        const text = value.trim();
+        if (!text) return 'Please enter a title.';
+        if (text.length < TITLE_MIN_LENGTH) {
+          return `Title must be at least ${TITLE_MIN_LENGTH} characters.`;
+        }
+        return '';
+      },
     },
-  },
-  {
-    input: urlInput,
-    error: document.getElementById('url-error'),
-    validate(value) {
-      if (!value.trim()) return 'Please enter a URL.';
-      if (!isValidUrl(normalizeUrl(value))) {
-        return 'Please enter a valid URL, such as https://example.com.';
-      }
-      return '';
+    {
+      input: url,
+      error: getError(url),
+      validate(value) {
+        if (!value.trim()) return 'Please enter a URL.';
+        if (!isValidUrl(normalizeUrl(value))) {
+          return 'Please enter a valid URL, such as https://example.com.';
+        }
+        return '';
+      },
     },
-  },
-  {
-    input: categoryInput,
-    error: document.getElementById('category-error'),
-    validate(value) {
-      return value.trim() ? '' : 'Please enter a category.';
+    {
+      input: category,
+      error: getError(category),
+      validate(value) {
+        return value.trim() ? '' : 'Please enter a category.';
+      },
     },
-  },
-];
+  ];
+}
+
+const validators = createValidators(titleInput, urlInput, categoryInput);
+const editValidators = createValidators(editTitle, editUrl, editCategory);
 
 // Fields the user has left at least once. Errors are only shown for these,
 // so the form doesn't greet a new user with a wall of red.
@@ -833,10 +1038,25 @@ function showFieldError(validator) {
   return !message;
 }
 
-/** Clears every inline error and touched marker, for example after a successful add. */
-function resetValidation() {
-  touchedFields.clear();
-  validators.forEach((v) => {
+/**
+ * Checks every field of a form, shows all errors at once, and moves focus to
+ * the first problem so keyboard and screen reader users land right on it.
+ * Returns true if the whole form is valid.
+ */
+function validateForm(formValidators) {
+  formValidators.forEach((v) => touchedFields.add(v.input));
+  const results = formValidators.map(showFieldError);
+  const firstInvalid = formValidators[results.indexOf(false)];
+  if (firstInvalid) {
+    firstInvalid.input.focus();
+  }
+  return !firstInvalid;
+}
+
+/** Clears a form's inline errors and touched markers, for example after a successful add. */
+function resetValidation(formValidators) {
+  formValidators.forEach((v) => {
+    touchedFields.delete(v.input);
     v.error.textContent = '';
     v.input.removeAttribute('aria-invalid');
   });
@@ -857,18 +1077,14 @@ function clearFormError() {
    Event handlers
    -------------------------------------------------------------------------- */
 
-/** Validates the form, then adds and saves the new bookmark. */
-function handleAddBookmark(event) {
+/**
+ * Validates the form, then adds and saves the new bookmark. If the page is
+ * already saved, it warns first; "Add anyway" calls this with allowDuplicate.
+ */
+function handleAddBookmark(event, { allowDuplicate = false } = {}) {
   event.preventDefault(); // stop the browser from reloading the page
   clearFormError();
-
-  // Check every field, show all errors at once, and move focus to the first
-  // problem so keyboard and screen reader users land right on it.
-  validators.forEach((v) => touchedFields.add(v.input));
-  const results = validators.map(showFieldError);
-  const firstInvalid = validators[results.indexOf(false)];
-  if (firstInvalid) {
-    firstInvalid.input.focus();
+  if (!validateForm(validators)) {
     return;
   }
 
@@ -876,26 +1092,376 @@ function handleAddBookmark(event) {
   const url = normalizeUrl(urlInput.value);
   const category = normalizeCategory(categoryInput.value);
 
+  const duplicate = findDuplicate(url);
+  if (duplicate && !allowDuplicate) {
+    showDuplicateWarning(duplicate);
+    duplicateShow.focus();
+    return;
+  }
+
   bookmarks.push({ id: generateId(), title, url, category, createdAt: Date.now() });
 
   if (!saveBookmarks()) {
     bookmarks.pop(); // undo, so the page never shows a bookmark that wasn't saved
+    showFormError(SAVE_ERROR);
     return;
   }
 
   form.reset();
-  resetValidation();
+  resetValidation(validators);
+  hideDuplicateWarning();
   titleInput.focus(); // ready for the next bookmark
   render();
+  perkCat();
+}
 
-  // The cat looks up as the new book lands
-  if (!reducedMotionQuery.matches) {
-    catHead.animate(
-      { transform: ['none', 'translateY(-5px) rotate(-3deg)', 'none'] },
-      { duration: 700, delay: 150, easing: 'ease-in-out' }
-    );
+/* --- Duplicate warning --- */
+
+// The saved bookmark the warning is about, or null while it's hidden
+let duplicateId = null;
+
+/** Says where the page is already saved, and makes that book hop on the shelf. */
+function showDuplicateWarning(duplicate) {
+  const message = `You already saved this page as \u201c${duplicate.title}\u201d in ${duplicate.category}.`;
+  if (duplicateId !== duplicate.id) {
+    announce(message);
+  }
+  duplicateId = duplicate.id;
+  duplicateText.textContent = message;
+  duplicateWarning.dataset.hue = getCategoryHues().get(duplicate.category);
+  duplicateWarning.hidden = false;
+  hopBook(duplicate.id);
+}
+
+function hideDuplicateWarning() {
+  duplicateId = null;
+  duplicateWarning.hidden = true;
+}
+
+/** After the URL is typed or pasted: warn early, before the rest is filled in. */
+function handleUrlChange() {
+  const url = normalizeUrl(urlInput.value);
+  const duplicate = urlInput.value.trim() && isValidUrl(url) && findDuplicate(url);
+  if (duplicate) {
+    showDuplicateWarning(duplicate);
   }
 }
+
+/* --- Messages at the bottom of the screen --- */
+
+/** Has screen readers read out a message. */
+function announce(message) {
+  // Emptied first, so the same message twice in a row is still read out
+  announcer.textContent = '';
+  setTimeout(() => {
+    announcer.textContent = message;
+  }, 50);
+}
+
+const TOAST_MS = 6000; // must match the toast-timer animation in style.css
+
+let toastTimer;
+let toastRemaining = 0; // milliseconds left when the countdown was last started
+let toastStartedAt = 0;
+let onToastAction = null;
+
+/**
+ * Shows a message for a few seconds, with an optional action such as Undo.
+ * hue colors the little book next to the text.
+ */
+function showToast(message, { action = '', onAction = null, hue = '' } = {}) {
+  toastText.textContent = message;
+  toastAction.textContent = action;
+  toastAction.hidden = !action;
+  onToastAction = onAction;
+  deletedItems = []; // a new message replaces the old one, and its Undo
+  toast.dataset.hue = hue;
+
+  // Hiding and re-showing restarts the entrance and the ribbon's countdown.
+  // Reading offsetWidth makes the browser notice the hidden state in between.
+  toast.hidden = true;
+  void toast.offsetWidth;
+  toast.hidden = false;
+
+  toastRemaining = TOAST_MS;
+  toastStartedAt = 0;
+  toast.classList.remove('is-held');
+  updateToastHold();
+  announce(action ? `${message} ${action} is available.` : message);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.hidden = true;
+  onToastAction = null;
+  deletedItems = []; // too late to undo
+}
+
+/**
+ * Runs the countdown, but holds it while the pointer or keyboard focus is on
+ * the message, so nobody has to race the clock.
+ */
+function updateToastHold() {
+  if (toast.hidden) {
+    return;
+  }
+  const held = toast.matches(':hover, :focus-within');
+  if (held && !toast.classList.contains('is-held')) {
+    toastRemaining -= toastStartedAt ? performance.now() - toastStartedAt : 0;
+  }
+  toast.classList.toggle('is-held', held);
+  clearTimeout(toastTimer);
+  toastStartedAt = 0;
+  if (!held) {
+    toastStartedAt = performance.now();
+    toastTimer = setTimeout(hideToast, Math.max(toastRemaining, 1000));
+  }
+}
+
+function handleToastAction() {
+  const action = onToastAction;
+  if (action) {
+    action();
+  }
+}
+
+/* --- Export and import --- */
+
+/** Downloads every bookmark as a JSON file, while a wave runs along the shelf. */
+function handleExport() {
+  if (bookmarks.length === 0) {
+    showToast('There is nothing to export yet. Add a bookmark first.');
+    return;
+  }
+  const now = new Date();
+  const backup = { app: 'bookmark-manager', version: 1, exportedAt: now.toISOString(), bookmarks };
+  const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+
+  // A link with "download" is how a page saves a file it made itself.
+  // The date in the name is the user's own, not UTC: "2026-12-24".
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = `bookmarks-${day}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000); // free the memory once it's saved
+
+  [...shelfBooks.children].forEach((book, index) => hopBook(book.dataset.id, index * 45));
+  showToast(`Exported ${countBookmarks(bookmarks.length)} to ${link.download}.`);
+}
+
+/** "1 bookmark", "2 bookmarks", "1,000 bookmarks" */
+function countBookmarks(count) {
+  return `${count.toLocaleString()} bookmark${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * Reads the bookmarks out of a backup file's text. Accepts this app's export
+ * or a plain list. Returns null if it's neither. Entries that couldn't be
+ * added by hand (no title, unsafe address) are left out.
+ */
+function parseBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const list = Array.isArray(data) ? data : data && data.bookmarks;
+  if (!Array.isArray(list)) {
+    return null;
+  }
+  const usable = list
+    .filter((item) => isBookmark(item) && item.title.trim() && item.category.trim())
+    .map((item) => ({
+      id: item.id || generateId(),
+      title: item.title.trim().slice(0, titleInput.maxLength),
+      url: item.url,
+      category: item.category.trim().slice(0, categoryInput.maxLength),
+      createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+    }));
+  return { usable, unusable: list.length - usable.length };
+}
+
+/**
+ * Adds the bookmarks from the chosen file to the ones already here. Nothing
+ * is replaced: pages that are already saved are skipped.
+ */
+async function handleImport() {
+  const [file] = importInput.files;
+  if (!file) {
+    return;
+  }
+  let backup = null;
+  try {
+    backup = parseBackup(await file.text());
+  } catch (error) {
+    console.warn('Could not read the chosen file.', error);
+  }
+  importInput.value = ''; // so choosing the same file again still counts as a change
+  if (!backup) {
+    showToast('That file is not a bookmarks backup. Choose a .json file exported from this app.');
+    return;
+  }
+
+  const knownIds = new Set(bookmarks.map((bookmark) => bookmark.id));
+  const knownUrls = new Set(bookmarks.map((bookmark) => getUrlKey(bookmark.url)));
+  const previous = bookmarks;
+  const added = [];
+  for (const item of backup.usable) {
+    // knownUrls isn't added to here: copies inside the file were kept on purpose
+    if (knownIds.has(item.id) || knownUrls.has(getUrlKey(item.url))) {
+      continue;
+    }
+    knownIds.add(item.id);
+    item.category = normalizeCategory(item.category, [...previous, ...added]);
+    added.push(item);
+  }
+
+  const notes = [];
+  const alreadySaved = backup.usable.length - added.length;
+  if (alreadySaved) notes.push(`${alreadySaved.toLocaleString()} already saved`);
+  if (backup.unusable) notes.push(`${backup.unusable.toLocaleString()} not usable`);
+  const skipped = notes.length ? ` Skipped: ${notes.join(', ')}.` : '';
+
+  if (added.length === 0) {
+    showToast(`No new bookmarks in that file.${skipped}`);
+    return;
+  }
+
+  bookmarks = [...previous, ...added];
+  if (!saveBookmarks()) {
+    bookmarks = previous;
+    showToast(SAVE_ERROR);
+    return;
+  }
+  render();
+  perkCat();
+  showToast(`Imported ${countBookmarks(added.length)}.${skipped}`, {
+    action: 'Undo',
+    onAction: () => undoImport(added),
+  });
+}
+
+/** Takes the just-imported bookmarks out again. */
+function undoImport(added) {
+  const addedIds = new Set(added.map((bookmark) => bookmark.id));
+  const previous = bookmarks;
+  bookmarks = bookmarks.filter((bookmark) => !addedIds.has(bookmark.id));
+  if (!saveBookmarks()) {
+    bookmarks = previous;
+    showToast(SAVE_ERROR);
+    return;
+  }
+  hideToast();
+  render();
+  announce('Import undone.');
+  (bookmarks.length ? importButton : emptyImportButton).focus();
+}
+
+/* --- Editing --- */
+
+let editingId = null;          // the bookmark in the edit window
+let confirmedDuplicate = null; // a duplicate URL the user was already warned about
+
+/** Shows a message inside the edit window. */
+function showEditMessage(message) {
+  editMessage.textContent = message;
+  editMessage.hidden = !message;
+}
+
+/** Opens the edit window, filled in with one bookmark. */
+function openEditDialog(id) {
+  const bookmark = bookmarks.find((item) => item.id === id);
+  if (!bookmark) {
+    return;
+  }
+  editingId = id;
+  editTitle.value = bookmark.title;
+  editUrl.value = bookmark.url;
+  editCategory.value = bookmark.category;
+  resetValidation(editValidators);
+  clearEditWarning();
+  updateEditPreview();
+  editDialog.showModal(); // also moves focus to the first field
+}
+
+function clearEditWarning() {
+  confirmedDuplicate = null;
+  editSave.textContent = 'Save changes';
+  showEditMessage('');
+}
+
+/** What the bookmark would become with what's typed in the edit window now. */
+function getEditedBookmark(bookmark) {
+  const others = bookmarks.filter((item) => item.id !== bookmark.id);
+  return {
+    ...bookmark,
+    title: editTitle.value.trim(),
+    category: normalizeCategory(editCategory.value, others),
+  };
+}
+
+/** Repaints the book on the left page as the user types: its title and category color. */
+function updateEditPreview() {
+  const bookmark = bookmarks.find((item) => item.id === editingId);
+  if (!bookmark) {
+    return;
+  }
+  const edited = getEditedBookmark(bookmark);
+  const list = bookmarks.map((item) => (item === bookmark ? edited : item));
+  editPreview.dataset.hue = getCategoryHues(list).get(edited.category);
+  editPreviewTitle.textContent = edited.title;
+}
+
+/** Checks and saves the edit, then the book hops on the shelf. */
+function handleEditSubmit(event) {
+  event.preventDefault();
+  if (!validateForm(editValidators)) {
+    return;
+  }
+  const index = bookmarks.findIndex((item) => item.id === editingId);
+  if (index === -1) {
+    showEditMessage('This bookmark was deleted in another tab. Close this window and add it again to keep it.');
+    return;
+  }
+
+  const original = bookmarks[index];
+  const url = normalizeUrl(editUrl.value);
+  // Warn once if the new address is already saved; saving again accepts it
+  const duplicate = getUrlKey(url) !== getUrlKey(original.url) && findDuplicate(url, original.id);
+  if (duplicate && confirmedDuplicate !== url) {
+    confirmedDuplicate = url;
+    showEditMessage(`You already saved this page as \u201c${duplicate.title}\u201d in ${duplicate.category}.`);
+    editSave.textContent = 'Save anyway';
+    return;
+  }
+
+  const previous = bookmarks;
+  bookmarks = bookmarks.with(index, { ...getEditedBookmark(original), url });
+  if (!saveBookmarks()) {
+    bookmarks = previous;
+    showEditMessage(SAVE_ERROR);
+    return;
+  }
+  render();
+  editDialog.close();
+  hopBook(original.id, 120);
+  announce('Changes saved.');
+
+  // The card's buttons were rebuilt, so put focus back on the new Edit button.
+  // The card may be hidden now, if it no longer matches the filter.
+  const { item } = cardCache.get(original.id) || {};
+  if (item && item.isConnected) {
+    item.querySelector('.btn-edit').focus();
+  } else {
+    document.getElementById('list-heading').focus();
+  }
+}
+
+/* --- Form fields --- */
 
 /** As the user types: update the error if the field was already left once. */
 function handleFieldInput(validator) {
@@ -912,7 +1478,7 @@ function handleFieldBlur(validator) {
 
 /**
  * Handles clicks anywhere in the grid. One listener covers every category
- * chip and Delete button, including those on cards added later.
+ * chip, Edit and Delete button, including those on cards added later.
  */
 function handleListClick(event) {
   const chip = event.target.closest('.chip');
@@ -921,16 +1487,24 @@ function handleListClick(event) {
     return;
   }
 
+  const editButton = event.target.closest('.btn-edit');
+  if (editButton) {
+    openEditDialog(editButton.dataset.id);
+    return;
+  }
+
   const button = event.target.closest('.btn-delete');
   if (!button) {
     return;
   }
 
-  // Delete straight away, without asking for confirmation
-  const bookmark = bookmarks.find((item) => item.id === button.dataset.id);
-  if (!bookmark) {
+  // Delete straight away, without asking: the message offers Undo
+  const index = bookmarks.findIndex((item) => item.id === button.dataset.id);
+  if (index === -1) {
     return;
   }
+  const bookmark = bookmarks[index];
+  const hue = getCategoryHues().get(bookmark.category);
 
   // Remember where the card was, so focus can stay in the same spot afterwards
   const deleteButtons = [...bookmarkList.querySelectorAll('.btn-delete')];
@@ -941,10 +1515,56 @@ function handleListClick(event) {
 
   if (!saveBookmarks()) {
     bookmarks = previous; // keep the page in step with what is actually saved
+    showToast(SAVE_ERROR);
     return;
+  }
+  if (duplicateId === bookmark.id) {
+    hideDuplicateWarning(); // it's not a duplicate any more
   }
   render();
   restoreFocusAfterDelete(position);
+
+  // Deletes made while the message is still showing are undone together
+  const items = [...deletedItems, { bookmark, index }];
+  const message =
+    items.length === 1
+      ? `Deleted \u201c${bookmark.title}\u201d.`
+      : `Deleted ${countBookmarks(items.length)}.`;
+  showToast(message, { action: 'Undo', onAction: undoDelete, hue });
+  deletedItems = items; // after showToast(), which empties it
+}
+
+// Bookmarks that can still be brought back with Undo, and where they were
+let deletedItems = [];
+
+/** Puts the deleted bookmarks back where they were; their books drop onto the shelf again. */
+function undoDelete() {
+  const restored = [...bookmarks];
+  // Last deleted first, so each saved position is right again when it's used
+  for (const { bookmark, index } of [...deletedItems].reverse()) {
+    if (!restored.some((item) => item.id === bookmark.id)) {
+      restored.splice(index, 0, bookmark);
+    }
+  }
+  const firstId = deletedItems[0].bookmark.id;
+  const message = `Restored ${countBookmarks(deletedItems.length)}.`;
+
+  const previous = bookmarks;
+  bookmarks = restored;
+  if (!saveBookmarks()) {
+    bookmarks = previous;
+    // Leave the message up, so Undo can be tried again
+    announce(SAVE_ERROR);
+    toastText.textContent = SAVE_ERROR;
+    return;
+  }
+  hideToast();
+  render();
+  perkCat();
+  announce(message);
+
+  const { item } = cardCache.get(firstId);
+  (item.isConnected ? item.querySelector('.card-title a') : searchInput).focus();
 }
 
 /** Pointing at a card, or tabbing into it, lifts its book on the shelf. */
@@ -958,23 +1578,43 @@ function clearCardHighlight() {
   bookCache.forEach((book) => book.classList.remove('is-lifted'));
 }
 
-/**
- * Clicking a book scrolls to its card and outlines it for a moment. This is
- * an extra for mouse and touch; keyboard users go straight to the cards.
- */
-function handleBookClick(event) {
-  const book = event.target.closest('.book');
-  const cached = book && cardCache.get(book.dataset.id);
-  if (!cached || !cached.item.isConnected) {
+/** Scrolls to a bookmark's card and outlines it for a moment. */
+function showCard(id) {
+  const { item } = cardCache.get(id) || {};
+  if (!item || !item.isConnected) {
     return;
   }
-  cached.item.scrollIntoView({
+  item.scrollIntoView({
     behavior: reducedMotionQuery.matches ? 'auto' : 'smooth',
     block: 'center',
   });
-  const card = cached.item.firstChild;
+  const card = item.firstChild;
   card.classList.add('is-found');
   setTimeout(() => card.classList.remove('is-found'), 1600);
+}
+
+/**
+ * Clicking a book shows its card. This is an extra for mouse and touch;
+ * keyboard users go straight to the cards.
+ */
+function handleBookClick(event) {
+  const book = event.target.closest('.book');
+  if (book) {
+    showCard(book.dataset.id);
+  }
+}
+
+/** The duplicate warning's "Show it": go to the bookmark that's already saved. */
+function handleDuplicateShow() {
+  const id = duplicateId;
+  const { item } = cardCache.get(id) || {};
+  if (!item || !item.isConnected) {
+    resetFilters(); // the search or filter is hiding it
+  }
+  showCard(id);
+  hopBook(id);
+  // preventScroll: showCard() is already scrolling there smoothly
+  cardCache.get(id)?.item.querySelector('.card-title a').focus({ preventScroll: true });
 }
 
 /**
@@ -1016,28 +1656,48 @@ function handleChipClick(chip) {
  * The button that was pressed disappears, so focus moves to the search box.
  */
 function handleClearFilters() {
+  resetFilters();
+  searchInput.focus();
+}
+
+function resetFilters() {
   filters.search = '';
   filters.category = '';
   searchInput.value = '';
   render();
-  searchInput.focus();
 }
 
 /**
- * The "/" shortcut jumps to the search box, as on many sites. It's ignored
- * while typing in a field, or with Ctrl/Cmd/Alt held, so "/" can still be typed.
+ * Keyboard shortcuts: "/" jumps to the search box, and Ctrl+Z (Cmd+Z) undoes a
+ * delete while its message is showing. Both are ignored while typing in a
+ * field, where they do their normal job, and while the edit window is open.
  */
 function handleShortcut(event) {
-  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
-    return;
-  }
   const active = document.activeElement;
   const isTyping = active && (active.matches('input, textarea, select') || active.isContentEditable);
-  if (isTyping) {
+  if (isTyping || editDialog.open || event.altKey) {
     return;
   }
-  event.preventDefault(); // don't type the "/" into the search box
-  searchInput.focus();
+  const withCtrl = event.ctrlKey || event.metaKey;
+
+  if (event.key === '/' && !withCtrl) {
+    event.preventDefault(); // don't type the "/" into the search box
+    searchInput.focus();
+  } else if (event.key === 'z' && withCtrl && deletedItems.length > 0) {
+    event.preventDefault();
+    undoDelete();
+  }
+}
+
+/** Puts the list and the shelf in a new order, and remembers the choice. */
+function handleSortChange() {
+  sortOrder = sortSelect.value;
+  try {
+    localStorage.setItem(SORT_KEY, sortOrder);
+  } catch (error) {
+    console.warn('Could not save the sort order.', error);
+  }
+  render();
 }
 
 /** Updates the results on every keystroke in the search box. */
@@ -1061,6 +1721,10 @@ function handleFilterChange() {
 function handleStorageChange(event) {
   if (event.key === STORAGE_KEY || event.key === null) {
     bookmarks = loadBookmarks();
+    loadHues();
+    if (duplicateId && !bookmarks.some((bookmark) => bookmark.id === duplicateId)) {
+      hideDuplicateWarning();
+    }
     render();
   }
   if (event.key === THEME_KEY || event.key === null) {
@@ -1093,9 +1757,37 @@ function init() {
   document.addEventListener('pointermove', handleCatLook, { passive: true });
 
   bookmarks = loadBookmarks();
+  loadHues();
+
+  sortOrder = getSavedSort();
+  sortSelect.value = sortOrder;
+  sortSelect.addEventListener('change', handleSortChange);
 
   form.addEventListener('submit', handleAddBookmark);
-  validators.forEach((validator) => {
+  urlInput.addEventListener('input', hideDuplicateWarning);
+  urlInput.addEventListener('change', handleUrlChange);
+  duplicateShow.addEventListener('click', handleDuplicateShow);
+  duplicateAdd.addEventListener('click', (event) => handleAddBookmark(event, { allowDuplicate: true }));
+
+  exportButton.addEventListener('click', handleExport);
+  importButton.addEventListener('click', () => importInput.click());
+  emptyImportButton.addEventListener('click', () => importInput.click());
+  importInput.addEventListener('change', handleImport);
+
+  editForm.addEventListener('submit', handleEditSubmit);
+  editForm.addEventListener('input', updateEditPreview);
+  editUrl.addEventListener('input', clearEditWarning);
+  editCancel.addEventListener('click', () => editDialog.close());
+
+  toastAction.addEventListener('click', handleToastAction);
+  toastClose.addEventListener('click', hideToast);
+  toast.addEventListener('pointerenter', updateToastHold);
+  toast.addEventListener('pointerleave', updateToastHold);
+  toast.addEventListener('focusin', updateToastHold);
+  // Wait a moment: during focusout the browser hasn't moved the focus yet
+  toast.addEventListener('focusout', () => setTimeout(updateToastHold));
+
+  [...validators, ...editValidators].forEach((validator) => {
     validator.input.addEventListener('input', () => handleFieldInput(validator));
     validator.input.addEventListener('blur', () => handleFieldBlur(validator));
   });
