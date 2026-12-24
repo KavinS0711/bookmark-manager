@@ -204,6 +204,33 @@ p {
   background: var(--color-button);
 }
 
+/* Taps act at once, instead of waiting to see if it's a double-tap zoom */
+a,
+button,
+input,
+select,
+.book {
+  touch-action: manipulation;
+}
+
+/* Off-screen until a keyboard user tabs to it */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  padding: 10px var(--space-4);
+  font-weight: 600;
+  color: var(--color-on-button);
+  background: var(--color-button);
+  border-radius: var(--radius-md);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
 /* The `hidden` attribute must win over any display rule set below */
 [hidden] {
   display: none !important;
@@ -392,6 +419,11 @@ p {
   max-width: 34ch;
   margin-top: var(--space-1);
   color: var(--color-header-muted);
+  text-wrap: balance;
+}
+
+h2,
+h3 {
   text-wrap: balance;
 }
 
@@ -717,6 +749,46 @@ input[aria-invalid="true"] {
   border-radius: var(--radius-md);
 }
 
+/* Shown when the typed page is already saved */
+.duplicate-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+  padding: 12px var(--space-4);
+  background: var(--color-recessed);
+  background: color-mix(in srgb, var(--hue) 14%, var(--color-card));
+  border-radius: var(--radius-md);
+  animation: slide-in 0.35s var(--ease-out);
+}
+
+.duplicate-warning p {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.duplicate-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+
+/* Two identical books: the copy slides out from behind the original */
+.twin-books { flex-shrink: 0; }
+.twin-back, .twin-front { fill: var(--hue); }
+.twin-back { opacity: 0.55; }
+.twin-bands { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 2; }
+.twin-back { animation: twin-out 0.6s var(--ease-out) 0.1s backwards; }
+
+@keyframes twin-out {
+  from { transform: translateX(18px); }
+}
+
 /* ==========================================================================
    Buttons
    ========================================================================== */
@@ -742,13 +814,22 @@ input[aria-invalid="true"] {
 }
 
 /* The plus sign turns when the button is pointed at */
-.btn .icon {
+.btn-primary .icon {
   transition: rotate 0.35s var(--ease-out);
 }
 
-.btn:hover .icon {
+.btn-primary:hover .icon {
   rotate: 90deg;
 }
+
+/* Export's arrow drops into the tray; Import's rises out of it */
+.arrow-down,
+.arrow-up {
+  transition: translate 0.35s var(--ease-out);
+}
+
+.btn:hover .arrow-down { translate: 0 2px; }
+.btn:hover .arrow-up { translate: 0 -2px; }
 
 .btn-primary {
   color: var(--color-on-button);
@@ -803,25 +884,25 @@ input[aria-invalid="true"] {
 .toolbar-filters {
   display: flex;
   flex: 1;
+  flex-wrap: wrap; /* on phones the two menus sit below the search box */
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .toolbar-filters select {
+  flex: 1 1 0;
   width: auto;
-  min-width: 0;
-  max-width: 45%; /* one long category name can't squeeze out the search box */
+  min-width: 0; /* a long category name can't stretch the page */
+  padding: 0 var(--space-2) 0 12px;
   text-overflow: ellipsis;
-  padding: 0 var(--space-2) 0 var(--space-4);
 }
 
 .search-box {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 1 100%;
   align-items: center;
-  max-width: 28rem;
 }
 
 .search-box input {
@@ -857,9 +938,16 @@ input[aria-invalid="true"] {
 
 .toolbar-status {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
+  min-height: 36px;
+}
+
+.backup-tools {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto; /* to the far end of the row */
 }
 
 .result-count {
@@ -1039,12 +1127,18 @@ li:focus-within > .bookmark-card .ribbon-body {
   background: var(--hue);
 }
 
-.btn-delete {
-  display: inline-grid;
+.card-actions {
+  display: flex;
   flex-shrink: 0;
+  gap: 2px;
+}
+
+/* Small icon-only buttons: Edit and Delete */
+.btn-icon {
+  display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-muted);
   background: transparent;
@@ -1054,9 +1148,33 @@ li:focus-within > .bookmark-card .ribbon-body {
   transition: background-color 0.15s, color 0.15s;
 }
 
+.btn-edit:hover {
+  color: var(--color-on-primary-soft);
+  background: var(--color-primary-soft);
+}
+
 .btn-delete:hover {
   color: var(--color-error);
   background: var(--color-error-soft);
+}
+
+/* On hover the trash can's lid opens and the pencil starts to write */
+.icon-part {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  transition: transform 0.3s var(--ease-out);
+}
+
+.btn-delete:hover .icon-part { transform: rotate(18deg) translateY(-1px); }
+.btn-edit .icon-part { transform-origin: 0 100%; }
+.btn-edit:hover .icon-part { transform: rotate(-10deg) translateX(1px); }
+
+/* Easier to hit with a finger */
+@media (pointer: coarse) {
+  .btn-icon {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* ==========================================================================
@@ -1090,8 +1208,34 @@ li:focus-within > .bookmark-card .ribbon-body {
   to { clip-path: inset(0); }
 }
 
-.state-icon {
-  color: var(--color-muted);
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.state-actions .btn {
+  height: 40px;
+}
+
+/* The no-matches picture: the missing book's outline marches slowly in place */
+.gap-book-1 { fill: #1f6f8b; }
+.gap-book-2 { fill: #b8432f; }
+.gap-book-3 { fill: #4b6b2a; }
+.gap-book-4 { fill: #7a3b78; }
+.gap-floor { fill: none; stroke: var(--color-input-border); stroke-width: 3; stroke-linecap: round; }
+
+.gap-missing {
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  animation: march 3s linear; /* 3 seconds, then still */
+}
+
+@keyframes march {
+  to { stroke-dashoffset: -54; }
 }
 
 .state-text {
@@ -1111,6 +1255,282 @@ li:focus-within > .bookmark-card .ribbon-body {
   font-size: 13px;
   line-height: 18px;
   color: var(--color-muted);
+}
+
+/* ==========================================================================
+   Edit window: an open book
+   ========================================================================== */
+.edit-dialog {
+  width: min(680px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain; /* scrolling here never scrolls the page behind */
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-lg);
+}
+
+.edit-dialog::backdrop {
+  background: rgba(10, 12, 32, 0.6);
+}
+
+.edit-dialog[open]::backdrop {
+  animation: fade-in 0.25s ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+/* The indigo edge around the pages is the book's cover */
+.open-book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long title can't widen the page */
+  padding: 8px;
+  background: #34409a;
+  border-radius: var(--radius-lg);
+  perspective: 1400px;
+}
+
+.page {
+  background: var(--color-card);
+}
+
+.page-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-6) 0;
+  background: var(--color-recessed);
+  border-radius: 8px 8px 0 0;
+}
+
+.page-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--space-6);
+  border-radius: 0 0 8px 8px;
+}
+
+.page-right h2 {
+  font-family: var(--font-book);
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.page-right label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.edit-actions .btn {
+  height: 40px;
+  font-size: 14px;
+}
+
+/* The preview: on phones the book lies on its side, on wider screens it stands */
+.preview-book {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 22px;
+  font-family: var(--font-book);
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.14), transparent 40%, rgba(0, 0, 0, 0.22)),
+    linear-gradient(90deg, transparent 12px, rgba(255, 255, 255, 0.65) 12px 14px, transparent 14px calc(100% - 14px), rgba(255, 255, 255, 0.65) calc(100% - 14px) calc(100% - 12px), transparent 0),
+    var(--hue);
+  border-radius: 3px;
+}
+
+.preview-book span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-shelf {
+  height: 8px;
+  background: #a5713f;
+  border-radius: 2px 2px 0 0;
+}
+
+@media (min-width: 640px) {
+  .open-book {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .page-left {
+    align-items: center;
+    padding: var(--space-6) var(--space-6) 36px;
+    border-radius: 8px 0 0 8px;
+    /* The page darkens into the fold */
+    background: linear-gradient(90deg, transparent 82%, rgba(10, 12, 32, 0.16)), var(--color-recessed);
+    transform-origin: right center;
+  }
+
+  /* The left page swings open like a cover */
+  .edit-dialog[open] .page-left {
+    animation: open-cover 0.6s var(--ease-out);
+  }
+
+  .page-right {
+    border-radius: 0 8px 8px 0;
+  }
+
+  .preview-book {
+    width: 58px;
+    height: 230px;
+    padding: 22px 0;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.16) 28%, transparent 55%, rgba(0, 0, 0, 0.2)),
+      linear-gradient(transparent 12px, rgba(255, 255, 255, 0.65) 12px 14px, transparent 14px calc(100% - 16px), rgba(255, 255, 255, 0.65) calc(100% - 16px) calc(100% - 14px), transparent 0),
+      var(--hue);
+    border-radius: 4px 4px 0 0;
+    writing-mode: vertical-rl;
+  }
+
+  .preview-book span {
+    min-height: 0;
+    max-height: 100%;
+  }
+
+  .preview-shelf {
+    width: 100%;
+    border-radius: 2px;
+  }
+}
+
+@keyframes open-cover {
+  from { transform: rotateY(150deg); }
+}
+
+/* ==========================================================================
+   Messages at the bottom of the screen
+   ========================================================================== */
+.toast {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  left: var(--space-4);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 12px 14px var(--space-4);
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px -8px rgba(10, 12, 32, 0.4);
+  animation: toast-in 0.45s var(--ease-out);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+/* A small book in the bookmark's category color, tipping over */
+.toast-book {
+  flex-shrink: 0;
+  width: 14px;
+  height: 32px;
+  background:
+    linear-gradient(transparent 5px, rgba(255, 255, 255, 0.65) 5px 7px, transparent 7px 25px, rgba(255, 255, 255, 0.65) 25px 27px, transparent 0),
+    var(--hue, var(--color-button));
+  border-radius: 2px;
+  rotate: -14deg;
+  animation: tip-over 0.7s var(--ease-out) 0.1s backwards;
+}
+
+@keyframes tip-over {
+  from { rotate: 0deg; }
+}
+
+.toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  /* Very long text stops after three lines */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.toast-action {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-on-button);
+  background: var(--color-button);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.toast-action:hover {
+  background: var(--color-button-hover);
+}
+
+.toast-close {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.toast-close:hover {
+  background: var(--color-recessed);
+}
+
+/* 6s must match TOAST_MS in app.js */
+.toast-timer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--hue, var(--color-button));
+  transform-origin: left;
+  animation: run-out 6s linear forwards;
+}
+
+.toast.is-held .toast-timer {
+  animation-play-state: paused;
+}
+
+@keyframes run-out {
+  to { transform: scaleX(0); }
 }
 
 /* ==========================================================================
@@ -1144,14 +1564,29 @@ li:focus-within > .bookmark-card .ribbon-body {
     right: 94px;
   }
 
-  .toolbar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  .toolbar-filters {
+    flex-wrap: nowrap;
+  }
+
+  .search-box {
+    flex: 1 1 0;
+  }
+
+  .toolbar-filters select {
+    flex: 0 1 auto;
+    max-width: 30%;
   }
 
   .bookmark-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* iPhones zoom the page in when a field's text is under 16px */
+@media (max-width: 639px) {
+  input,
+  select {
+    font-size: 16px;
   }
 }
 
@@ -1193,7 +1628,7 @@ li:focus-within > .bookmark-card .ribbon-body {
    app.js adds this class to <html> for a moment while the theme changes, so
    colors fade only when the user switches, never on page load. It animates
    the color variables themselves; every element using them follows along,
-   and elements keep their own hover/press transitions untouched.
+   and elements get their own hover/press transitions back afterwards.
    The duration (300ms) must match THEME_FADE_MS in app.js.
    ========================================================================== */
 :root.theme-transition {
@@ -1208,6 +1643,12 @@ li:focus-within > .bookmark-card .ribbon-body {
     --color-header-text 0.3s ease, --color-header-muted 0.3s ease, --color-header-focus 0.3s ease,
     --color-header-chip 0.3s ease, --color-header-chip-hover 0.3s ease,
     --color-error 0.3s ease, --color-error-soft 0.3s ease;
+}
+
+/* These have a color transition of their own, which would trail behind the
+   fading variables and leave fields white on a dark page for a moment */
+:root.theme-transition :is(input, select, button) {
+  transition: none;
 }
 
 /* Shadows aren't single colors, so they fade on the elements that use them */
@@ -1231,6 +1672,11 @@ li:focus-within > .bookmark-card .ribbon-body {
   .cloud-1 { transform: translateX(76vw); }
   .cloud-2 { transform: translateX(44vw); }
   .cloud-3 { transform: translateX(88vw); }
+
+  /* The countdown ribbon would be a still line that says nothing */
+  .toast-timer {
+    display: none;
+  }
 
   /* Nothing is moving, so there is nothing to pause */
   #motion-toggle {
