@@ -13,9 +13,11 @@ Save, organise and find your links on a living bookshelf. Every bookmark becomes
 - Search by title, URL or category (press `/` to jump to search) and filter by category
 - Sort by newest, oldest or A to Z
 - Drag cards or books into your own custom order, or move them with the arrow keys or the grip's menu
+- Reload without losing your search or category filter
 - Get a warning when a page is already saved, with the choice to add it anyway
 - Export everything to a JSON file, and import it back without creating copies
 - Clear error messages when something in the form needs fixing
+- Get a warning before leaving the page with something typed but not saved
 
 **The bookshelf**
 
@@ -24,7 +26,7 @@ Save, organise and find your links on a living bookshelf. Every bookmark becomes
 - Point at a card to lift its book, or click a book to jump to its card
 - Books hop into their new order when you sort, tip off the shelf when you delete, and drop back when you undo
 - Editing opens a book, with a live preview of its spine as you type
-- The shelf shows your newest bookmarks, as many as fit your screen
+- The shelf shows your newest bookmarks, as many as fit your screen, in the same order as the cards
 
 **The scenery**
 
