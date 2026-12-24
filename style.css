@@ -29,16 +29,18 @@
 @property --color-button { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-button-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-on-button { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-header-start { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-header-end { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-text { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-focus { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-chip { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-header-chip-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --color-brand-icon { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-error { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --color-error-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-sky-top { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-sky-bottom { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-hill-far { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-hill-near { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --color-cloud { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
 /* --- Light theme (default) --- */
 :root {
@@ -46,34 +48,36 @@
      arrow, the search box's clear button) to match */
   color-scheme: light;
 
-  --color-page: #f6f8fb;          /* page background */
+  --color-page: #eef3f6;          /* page background */
   --color-card: #ffffff;          /* cards and the Quick save panel */
-  --color-recessed: #f1f5f9;      /* inset fields, chips, the "/" key hint */
-  --color-text: #0f172a;
-  --color-muted: #475569;         /* 6.9:1+ on every background above */
-  --color-border: #e2e8f0;        /* decorative card outlines */
-  --color-input-border: #8792a3;  /* 3:1+ on white, so field edges are visible */
+  --color-recessed: #f0f4f8;      /* inset fields, the "/" key hint */
+  --color-text: #1b2140;
+  --color-muted: #4c5674;
+  --color-border: #d9e1ea;        /* decorative card outlines */
+  --color-input-border: #7f8aa3;  /* 3:1+ on white, so field edges are visible */
   --color-input-focus: #ffffff;   /* a field lightens to the card color while typing */
 
-  /* Blue used as TEXT or an outline: links, the focus outline */
-  --color-primary: #1d4ed8;
-  --color-primary-soft: #eff6ff;  /* pale blue behind monograms and badges */
-  --color-on-primary-soft: #1e40af;
+  /* Indigo used as TEXT or an outline: links, the focus outline */
+  --color-primary: #34409a;
+  --color-primary-soft: #e6e9fa;
+  --color-on-primary-soft: #2b3585;
 
   /* The filled Add buttons */
-  --color-button: #1d4ed8;
-  --color-button-hover: #1e3a8a;
+  --color-button: #34409a;
+  --color-button-hover: #252e78;
   --color-on-button: #ffffff;
 
-  /* The header band, top to bottom, and what sits on it */
-  --color-header-start: #1e3a8a;
-  --color-header-end: #1d4ed8;
-  --color-header-text: #ffffff;
-  --color-header-muted: #ffffff;
-  --color-header-focus: #ffffff;  /* the usual blue outline would vanish on blue */
-  --color-header-chip: rgba(255, 255, 255, 0.15);       /* toggle and logo badge */
-  --color-header-chip-hover: rgba(255, 255, 255, 0.25);
-  --color-brand-icon: #ffffff;
+  /* The header scene: a morning sky, and what sits on it */
+  --color-sky-top: #9ed3ea;
+  --color-sky-bottom: #ffe6c7;
+  --color-hill-far: #a3d0bd;
+  --color-hill-near: #74b3a0;
+  --color-cloud: #ffffff;
+  --color-header-text: #1b2140;
+  --color-header-muted: #2c3557;
+  --color-header-focus: #1b2140;
+  --color-header-chip: rgba(255, 255, 255, 0.6);        /* header buttons */
+  --color-header-chip-hover: rgba(255, 255, 255, 0.9);
 
   --color-error: #b91c1c;
   --color-error-soft: #fef2f2;
@@ -87,32 +91,35 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-page: #0b1120;
-  --color-card: #111827;
-  --color-recessed: #1e293b;
-  --color-text: #f8fafc;
-  --color-muted: #94a3b8;
-  --color-border: #1e293b;
-  --color-input-border: #64748b;
-  --color-input-focus: #0b1120;   /* a field darkens to the page color while typing */
+  --color-page: #0e1127;
+  --color-card: #191d3a;
+  --color-recessed: #232848;
+  --color-text: #f3f4fb;
+  --color-muted: #a9b0cd;
+  --color-border: #2b3157;
+  --color-input-border: #737ca9;
+  --color-input-focus: #0e1127;   /* a field darkens to the page color while typing */
 
-  --color-primary: #60a5fa;       /* lighter blue so it reads on dark backgrounds */
-  --color-primary-soft: #1e293b;
-  --color-on-primary-soft: #93c5fd;
+  --color-primary: #aeb8ff;       /* lighter indigo so it reads on dark backgrounds */
+  --color-primary-soft: #2b3157;
+  --color-on-primary-soft: #c5ccff;
 
-  /* Light blue buttons with dark text, as in the design */
-  --color-button: #60a5fa;
-  --color-button-hover: #93c5fd;
-  --color-on-button: #0b1120;
+  /* Lamp-yellow buttons with dark text */
+  --color-button: #f4b860;
+  --color-button-hover: #ffce86;
+  --color-on-button: #1b1433;
 
-  --color-header-start: #0f172a;
-  --color-header-end: #111827;
-  --color-header-text: #f8fafc;
-  --color-header-muted: #94a3b8;
-  --color-header-focus: #60a5fa;
-  --color-header-chip: #1e293b;
-  --color-header-chip-hover: #334155;
-  --color-brand-icon: #60a5fa;
+  /* The header scene at night */
+  --color-sky-top: #0b0e24;
+  --color-sky-bottom: #3a3a7a;
+  --color-hill-far: #28306a;
+  --color-hill-near: #1c2350;
+  --color-cloud: #4a4f91;
+  --color-header-text: #f3f4fb;
+  --color-header-muted: #c9cee8;
+  --color-header-focus: #f4b860;
+  --color-header-chip: rgba(255, 255, 255, 0.14);
+  --color-header-chip-hover: rgba(255, 255, 255, 0.26);
 
   --color-error: #fca5a5;         /* bright red: 9:1 on the cards */
   --color-error-soft: #450a0a;
@@ -138,11 +145,32 @@
 
   --page-width: 920px;
 
+  /* How far the sky continues down behind the Quick save panel */
+  --shelf-overlap: 72px;
+
+  /* Fast start, soft landing: used by everything that moves into place */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
   /* System fonts: they look native everywhere and need no download, so the
      page stays private and works offline */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* A bookish serif already installed on most computers, for the page title
+     and the letters on the books */
+  --font-book: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
 }
+
+/* --- Category colors ---
+   app.js gives each category a number from 0 to 7 (data-hue), so its books,
+   ribbons and chips always match. White text is at least 4.5:1 on all of them. */
+[data-hue="0"] { --hue: #b8432f; }
+[data-hue="1"] { --hue: #1f6f8b; }
+[data-hue="2"] { --hue: #8a5a00; }
+[data-hue="3"] { --hue: #7a3b78; }
+[data-hue="4"] { --hue: #4b6b2a; }
+[data-hue="5"] { --hue: #2d5aa8; }
+[data-hue="6"] { --hue: #a83662; }
+[data-hue="7"] { --hue: #2f6d62; }
 
 /* ==========================================================================
    Base
@@ -169,6 +197,11 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+::selection {
+  color: var(--color-on-button);
+  background: var(--color-button);
 }
 
 /* The `hidden` attribute must win over any display rule set below */
@@ -208,75 +241,178 @@ p {
 }
 
 /* ==========================================================================
-   Header
+   Header scene
    ========================================================================== */
 .site-header {
-  /* Extra space at the bottom for the Quick save card to overlap */
-  padding: var(--space-6) 0 48px;
-  background: linear-gradient(180deg, var(--color-header-start), var(--color-header-end));
-}
-
-.header-inner {
-  position: relative; /* anchors the theme toggle in the corner */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: var(--page-width);
-  margin: 0 auto;
-  padding: 0 var(--space-6);
-  text-align: center;
+  position: relative;
+  /* The bottom space is where the shelf stands, plus the part of the sky
+     that continues behind the Quick save panel */
+  padding: var(--space-6) 0 calc(120px + var(--shelf-overlap));
+  background: linear-gradient(180deg, var(--color-sky-top), var(--color-sky-bottom) 85%);
 }
 
 .site-header :focus-visible {
   outline-color: var(--color-header-focus);
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden; /* the sun and moon wait out of sight below the edge */
+  pointer-events: none;
 }
 
-/* Small rounded square holding the bookmark icon */
-.brand-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: var(--color-brand-icon);
-  background: var(--color-header-chip);
-  border-radius: var(--radius-md);
+/* The sun and moon swap places when the theme changes: one sinks behind the
+   hills while the other rises from them */
+.orb {
+  position: absolute;
+  top: 38px;
+  left: 60%;
+  transition: transform 1.1s var(--ease-out);
+}
+
+.moon,
+:root[data-theme="dark"] .sun {
+  transform: translateY(260px);
+}
+
+:root[data-theme="dark"] .moon {
+  transform: none;
+}
+
+.sun-disc { fill: #ffc34d; }
+.sun-glow { fill: #fff1c9; opacity: 0.55; }
+.moon-disc { fill: #f6efd9; }
+.moon-crater { fill: #ddd3b6; }
+
+.stars {
+  position: absolute;
+  inset: 0;
+  fill: #ffffff;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+:root[data-theme="dark"] .stars {
+  opacity: 1;
+}
+
+.twinkle { animation: twinkle 4s ease-in-out infinite; }
+.twinkle-2 { animation-duration: 5.5s; animation-delay: -2s; }
+.twinkle-3 { animation-duration: 7s; animation-delay: -4s; }
+
+@keyframes twinkle {
+  50% { opacity: 0.25; }
+}
+
+/* Crosses the night sky about every 14 seconds, invisible in between */
+.shooting-star {
+  position: absolute;
+  top: 24px;
+  left: 30%;
+  display: none;
+  width: 90px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffffff);
+  border-radius: 2px;
+  opacity: 0;
+  animation: shooting-star 14s linear 3s infinite;
+}
+
+:root[data-theme="dark"] .shooting-star {
+  display: block;
+}
+
+@keyframes shooting-star {
+  0% { opacity: 0; transform: rotate(18deg) translateX(-60px); }
+  1% { opacity: 1; }
+  6% { opacity: 0; transform: rotate(18deg) translateX(320px); }
+  100% { opacity: 0; transform: rotate(18deg) translateX(320px); }
+}
+
+/* Clouds cross the whole screen. The negative delays start each one part of
+   the way over, so the sky isn't empty when the page opens. */
+.cloud {
+  position: absolute;
+  left: 0;
+  overflow: visible; /* the puffs reach slightly past the drawing's box */
+  fill: var(--color-cloud);
+  opacity: 0.8;
+  animation: drift 95s linear infinite;
+}
+
+.cloud-1 { top: 26px; animation-delay: -70s; }
+.cloud-2 { top: 98px; opacity: 0.6; animation-duration: 130s; animation-delay: -52s; }
+.cloud-3 { top: 74px; opacity: 0.5; animation-duration: 160s; animation-delay: -138s; }
+
+@keyframes drift {
+  from { transform: translateX(-220px); }
+  to { transform: translateX(100vw); }
+}
+
+.hills {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 176px;
+}
+
+.hill-far { fill: var(--color-hill-far); }
+.hill-near { fill: var(--color-hill-near); }
+
+/* Stop the loops when the user presses pause, and while the scene is
+   scrolled out of view (app.js sets both), to save battery */
+:root[data-motion="paused"] :is(.sky, .shelf, .quick-save) *,
+:root.scene-offscreen :is(.sky, .shelf, .quick-save) * {
+  animation-play-state: paused;
+}
+
+.header-inner {
+  position: relative; /* keeps the text in front of the sky */
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 0 var(--space-6);
 }
 
 .site-header h1 {
-  font-size: 22px;
-  line-height: 28px;
+  font-family: var(--font-book);
+  font-size: 36px;
+  line-height: 40px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-header-text);
 }
 
 .tagline {
-  font-size: 13px;
-  line-height: 18px;
+  max-width: 34ch;
+  margin-top: var(--space-1);
   color: var(--color-header-muted);
+  text-wrap: balance;
 }
 
-/* Pill-shaped theme toggle in the header's top-right corner */
-.theme-toggle {
-  position: absolute;
-  top: 0;
-  right: var(--space-6);
+.header-controls {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+/* Pill-shaped buttons in the header's top-right corner */
+.header-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 var(--space-2);
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
   font: inherit;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--color-header-text);
   background: var(--color-header-chip);
   border: none;
@@ -285,24 +421,175 @@ p {
   transition: background-color 0.15s;
 }
 
-.theme-toggle:hover {
+.header-button:hover {
   background: var(--color-header-chip-hover);
 }
 
-/* Show the moon in light mode (press for dark) and the sun in dark mode
-   (press for light) */
+/* Each button shows the icon for what pressing it will do */
 .theme-toggle .icon-sun,
-:root[data-theme="dark"] .theme-toggle .icon-moon {
+:root[data-theme="dark"] .theme-toggle .icon-moon,
+.icon-play,
+:root[data-motion="paused"] .icon-pause {
   display: none;
 }
 
-:root[data-theme="dark"] .theme-toggle .icon-sun {
+:root[data-theme="dark"] .theme-toggle .icon-sun,
+:root[data-motion="paused"] .icon-play {
   display: block;
 }
 
 /* On phones the toggle shows just its icon, to leave room for the title */
 .theme-label {
   display: none;
+}
+
+/* ==========================================================================
+   Bookshelf
+   One book per bookmark, standing on the Quick save panel. Each .book holds
+   its place in the row; the .book-body inside it does the moving, so a book
+   never slides out from under the pointer.
+   ========================================================================== */
+.shelf {
+  position: relative; /* in front of the sky */
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: 104px;
+  /* Pulled up over the sky so its floor meets the panel's top edge */
+  margin-top: calc(-104px - var(--shelf-overlap));
+  padding: 0 8px;
+}
+
+.shelf-books {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.book {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.book-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-family: var(--font-book);
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  /* Two pale bands, and a shaded edge so the spine looks rounded */
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.16) 28%, transparent 55%, rgba(0, 0, 0, 0.2)),
+    linear-gradient(transparent 9px, rgba(255, 255, 255, 0.65) 9px 11px, transparent 11px calc(100% - 13px), rgba(255, 255, 255, 0.65) calc(100% - 13px) calc(100% - 11px), transparent 0),
+    var(--hue);
+  border-radius: 3px 3px 0 0;
+  transform-origin: bottom left;
+  transition: translate 0.35s var(--ease-out), rotate 0.35s var(--ease-out);
+}
+
+/* A second binding style, so the row doesn't look stamped out */
+.book[data-binding="1"] .book-body {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.16) 28%, transparent 55%, rgba(0, 0, 0, 0.2)),
+    linear-gradient(rgba(0, 0, 0, 0.28) 14px, transparent 14px),
+    var(--hue);
+}
+
+/* The newest book leans on the one before it */
+.book:last-child:not(:first-child) {
+  margin-left: 11px;
+}
+
+.book:last-child:not(:first-child) .book-body {
+  rotate: -8deg;
+}
+
+/* Pulled up a little: by the pointer, or because its card is being pointed at */
+.book:hover .book-body,
+.book.is-lifted .book-body {
+  translate: 0 -12px;
+}
+
+/* Books that don't match the search sink behind the panel */
+.book.is-sunk {
+  pointer-events: none;
+}
+
+.book.is-sunk .book-body {
+  translate: 0 calc(100% - 12px);
+}
+
+/* --- The cat --- */
+.cat {
+  flex-shrink: 0;
+  width: 96px;
+  height: auto;
+  margin-right: 68px;
+  overflow: visible;
+}
+
+.cat-fur { fill: #dd8b3e; }
+.cat-paw { fill: #eda65f; }
+.cat-muzzle { fill: #fbe3c4; }
+.cat-inner-ear, .cat-nose { fill: #b9524a; }
+.cat-eye { fill: #fdfbe9; }
+.cat-pupils { fill: #241a2e; transition: transform 0.15s ease-out; }
+.cat-stripe, .cat-line { fill: none; stroke: #a75f1f; stroke-width: 3; stroke-linecap: round; }
+.cat-line { stroke: #4a2b1a; stroke-width: 2; }
+
+/* Awake by day, asleep at night */
+.cat-eyes-shut,
+:root[data-theme="dark"] .cat-eyes-open {
+  display: none;
+}
+
+:root[data-theme="dark"] .cat-eyes-shut {
+  display: inline;
+}
+
+.cat-eyes-open {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 6s infinite;
+}
+
+@keyframes blink {
+  0%, 95%, 100% { transform: none; }
+  97.5% { transform: scaleY(0.08); }
+}
+
+/* Slow breathing while asleep */
+:root[data-theme="dark"] .cat-head {
+  animation: breathe 4.5s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% { transform: translateY(2.5px); }
+}
+
+/* Hangs over the front of the shelf, below the cat */
+.cat-tail {
+  position: absolute;
+  top: -5px;
+  right: 87px;
+  fill: none;
+  stroke: #dd8b3e;
+  stroke-width: 9;
+  stroke-linecap: round;
+  pointer-events: none;
+  transform-origin: 50% 4px;
+  animation: swish 3.8s ease-in-out infinite;
+}
+
+@keyframes swish {
+  0%, 100% { transform: rotate(9deg); }
+  50% { transform: rotate(-11deg); }
 }
 
 /* ==========================================================================
@@ -321,7 +608,8 @@ p {
    Quick save (the add form)
    ========================================================================== */
 .quick-save {
-  margin-top: -24px; /* overlaps the header's bottom edge, like a command bar */
+  position: relative; /* in front of the shelf, so books can sink behind it */
+  margin-top: calc(-1 * var(--space-6)); /* cancels the layout gap: the books touch it */
   padding: var(--space-4);
   background: var(--color-card);
   border: 1px solid var(--color-border);
@@ -337,21 +625,15 @@ p {
   margin-bottom: var(--space-2);
 }
 
-/* Small uppercase section label, e.g. "QUICK SAVE" */
-.eyebrow {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-muted);
+.quick-save-header h2 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 650;
 }
 
-.mono-note {
-  font-family: var(--font-mono);
+.storage-note {
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
   color: var(--color-muted);
 }
 
@@ -380,6 +662,7 @@ select {
   background: var(--color-card);
   border: 1px solid var(--color-input-border);
   border-radius: var(--radius-md);
+  text-overflow: ellipsis;
   transition: border-color 0.15s, background-color 0.15s;
 }
 
@@ -451,7 +734,20 @@ input[aria-invalid="true"] {
   border: none;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, scale 0.15s;
+}
+
+.btn:active {
+  scale: 0.97;
+}
+
+/* The plus sign turns when the button is pointed at */
+.btn .icon {
+  transition: rotate 0.35s var(--ease-out);
+}
+
+.btn:hover .icon {
+  rotate: 90deg;
 }
 
 .btn-primary {
@@ -509,10 +805,14 @@ input[aria-invalid="true"] {
   flex: 1;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .toolbar-filters select {
   width: auto;
+  min-width: 0;
+  max-width: 45%; /* one long category name can't squeeze out the search box */
+  text-overflow: ellipsis;
   padding: 0 var(--space-2) 0 var(--space-4);
 }
 
@@ -588,6 +888,7 @@ input[aria-invalid="true"] {
 }
 
 .bookmark-card {
+  position: relative; /* anchors the ribbon */
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -601,10 +902,17 @@ input[aria-invalid="true"] {
   transition: box-shadow 0.15s, transform 0.15s;
 }
 
-/* Lift the card slightly on hover */
-.bookmark-card:hover {
+/* The list item stays still and the card inside it lifts, so the card can't
+   slide out from under the pointer */
+.bookmark-grid > li:hover .bookmark-card {
   box-shadow: var(--shadow-card-hover);
   transform: translateY(-2px);
+}
+
+/* Shown briefly on the card whose book was clicked on the shelf */
+.bookmark-card.is-found {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .card-top {
@@ -614,18 +922,39 @@ input[aria-invalid="true"] {
   min-width: 0;
 }
 
-/* Rounded square with the title's first letter */
-.monogram {
-  display: inline-grid;
+/* Bookmark ribbon with the title's first letter, hanging from the card's top
+   edge in its category's color. The window hides the ribbon's extra length,
+   which slides down on hover. */
+.ribbon {
   flex-shrink: 0;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-on-primary-soft);
-  background: var(--color-primary-soft);
-  border-radius: var(--radius-md);
+  width: 34px;
+  height: 58px;
+  margin-top: calc(-1 * var(--space-4) - 1px); /* up to the card's very edge */
+  margin-bottom: -8px;
+  overflow: hidden;
+}
+
+.ribbon-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 58px;
+  padding-bottom: 15px;
+  font-family: var(--font-book);
+  font-size: 17px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(rgba(0, 0, 0, 0.25), transparent 14px), var(--hue);
+  /* The swallow-tail cut at the bottom */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
+  transform: translateY(-8px);
+  transition: transform 0.35s var(--ease-out);
+}
+
+li:hover > .bookmark-card .ribbon-body,
+li:focus-within > .bookmark-card .ribbon-body {
+  transform: none;
 }
 
 .card-meta {
@@ -645,6 +974,8 @@ input[aria-invalid="true"] {
 
 /* The title is the link. Long titles end in "…"; the full title shows on hover. */
 .card-title a {
+  position: relative; /* keeps the hidden "(opens in new tab)" text inside the
+                         clipped link, or long titles stretch the page sideways */
   display: block;
   overflow: hidden;
   color: var(--color-text);
@@ -679,29 +1010,33 @@ input[aria-invalid="true"] {
 
 /* Category chip: pressing it filters the list to that category */
 .chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  padding: 2px var(--space-2);
+  display: block; /* not flex: "…" on long names only works on block boxes */
+  min-width: 0;
+  padding: 4px 10px;
   overflow: hidden;
   font: inherit;
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
-  color: var(--color-muted);
+  font-weight: 600;
+  color: var(--color-text);
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: var(--color-recessed);
+  background: var(--color-recessed); /* for browsers without color-mix() */
+  background: color-mix(in srgb, var(--hue) 18%, var(--color-card));
   border: none;
   border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
 }
 
-.chip:hover,
+.chip:hover {
+  background: color-mix(in srgb, var(--hue) 34%, var(--color-card));
+}
+
+/* Filled in while its category is the active filter */
 .chip[aria-pressed="true"] {
-  color: var(--color-on-primary-soft);
-  background: var(--color-primary-soft);
+  color: #ffffff;
+  background: var(--hue);
 }
 
 .btn-delete {
@@ -739,14 +1074,20 @@ input[aria-invalid="true"] {
   border-radius: var(--radius-lg);
 }
 
-.state-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  border-radius: var(--radius-lg);
+/* The open book in the empty state */
+.empty-book { overflow: visible; }
+.empty-cover { fill: var(--color-primary); }
+.empty-page { fill: #fffaf0; }
+.empty-lines { fill: none; stroke: #cfc6b4; stroke-width: 2; stroke-linecap: round; }
+
+.empty-ribbon {
+  fill: #b8432f;
+  animation: unroll 0.7s var(--ease-out) backwards;
+}
+
+@keyframes unroll {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
 }
 
 .state-icon {
@@ -777,9 +1118,13 @@ input[aria-invalid="true"] {
    ========================================================================== */
 @media (min-width: 640px) {
   .site-header h1 {
-    font-size: 28px;
-    line-height: 34px;
-    letter-spacing: -0.025em;
+    font-size: 52px;
+    line-height: 56px;
+  }
+
+  .tagline {
+    font-size: 15px;
+    line-height: 22px;
   }
 
   .theme-label {
@@ -788,6 +1133,15 @@ input[aria-invalid="true"] {
 
   .quick-save {
     padding: var(--space-6);
+  }
+
+  /* A bigger cat, with its tail moved to match */
+  .cat {
+    width: 118px;
+  }
+
+  .cat-tail {
+    right: 94px;
   }
 
   .toolbar {
@@ -849,9 +1203,10 @@ input[aria-invalid="true"] {
     --color-input-border 0.3s ease, --color-input-focus 0.3s ease,
     --color-primary 0.3s ease, --color-primary-soft 0.3s ease, --color-on-primary-soft 0.3s ease,
     --color-button 0.3s ease, --color-button-hover 0.3s ease, --color-on-button 0.3s ease,
-    --color-header-start 0.3s ease, --color-header-end 0.3s ease,
+    --color-sky-top 0.3s ease, --color-sky-bottom 0.3s ease, --color-cloud 0.3s ease,
+    --color-hill-far 0.3s ease, --color-hill-near 0.3s ease,
     --color-header-text 0.3s ease, --color-header-muted 0.3s ease, --color-header-focus 0.3s ease,
-    --color-header-chip 0.3s ease, --color-header-chip-hover 0.3s ease, --color-brand-icon 0.3s ease,
+    --color-header-chip 0.3s ease, --color-header-chip-hover 0.3s ease,
     --color-error 0.3s ease, --color-error-soft 0.3s ease;
 }
 
@@ -862,10 +1217,23 @@ input[aria-invalid="true"] {
 }
 
 /* Respect users who ask their system to reduce motion (this also turns off
-   the theme fade above, so the theme switches instantly) */
+   the theme fade above, so the theme switches instantly). app.js checks the
+   same setting before moving books and cards. */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
+  }
+
+  /* Without the drift, the clouds need resting places clear of the title */
+  .cloud-1 { transform: translateX(76vw); }
+  .cloud-2 { transform: translateX(44vw); }
+  .cloud-3 { transform: translateX(88vw); }
+
+  /* Nothing is moving, so there is nothing to pause */
+  #motion-toggle {
+    display: none;
   }
 }
