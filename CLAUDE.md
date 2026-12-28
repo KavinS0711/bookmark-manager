@@ -28,4 +28,6 @@ Keep it that way. Don't split code into extra files or modules unless the user a
 
 Open `index.html` directly in a browser. No server or build step is needed.
 
-There is no test suite or linter configured yet.
+## Testing
+
+Run `node --test` (Node.js 20 or later). `tests/app.test.js` loads the real `app.js` with a stand-in page, using only what Node includes. It doesn't check rendering, so still look at changes in a browser. There is no linter.
