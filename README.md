@@ -47,6 +47,10 @@ Plain HTML, CSS and JavaScript, with no frameworks, libraries or build step. All
 
 Download the repository and open `index.html` in a browser.
 
+## Test it
+
+With Node.js 20 or later, run `node --test`. There is nothing to install. The tests cover unsafe links, duplicates, damaged data, backups, undo, search and sorting.
+
 ---
 
 Started from a [NextWork](https://nextwork.ai/projects/be382513-80e8-451b-b4ed-56b8b41c3fe2) guided project.
